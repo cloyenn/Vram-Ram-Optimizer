@@ -1,0 +1,29 @@
+VRAM & RAM Optimizer by cloyenn — Source-Available Proprietary License
+Copyright (c) 2026 cloyenn. All Rights Reserved.
+
+This Software (including all source code, scripts, icons, documentation, and compiled binaries) is NOT open-source software and is NOT licensed under MIT, GPL, Apache, or any OSI-approved license. All rights not expressly granted below are strictly reserved by cloyenn ("Author").
+
+1. GRANT OF RIGHTS (FREE PERSONAL USE & READ-ONLY AUDIT ONLY)
+Subject to strict compliance with all terms of this License, the Author grants you a free, revocable, non-exclusive, non-transferable, non-sublicensable license solely to:
+  (a) Download, install, and execute the official unmodified Software free of charge on your own personal computer(s) for personal, non-commercial use; and
+  (b) Read and inspect the published source code solely to verify its security, audit its behavior, or compile a private unmodified copy strictly for your own personal use.
+
+2. STRICT RESTRICTIONS (NO COPYING, MODIFICATION, REBRANDING, OR REDISTRIBUTION)
+Except as expressly permitted in Section 1, you may NOT, directly or indirectly:
+  (a) Copy, clone for republication, reproduce, mirror, re-upload, host, or redistribute the Software (source code, PowerShell scripts, icons/branding, or compiled binaries) in whole or in part on any website, repository, launcher, mod pack, Discord server, or installer without prior explicit written authorization from the Author;
+  (b) Modify, adapt, translate, create derivative works from, or fork this repository for public distribution, rebranding, or repackaging;
+  (c) Remove, obscure, replace, or alter any copyright notice, license file, trademark, author attribution ("VRAM & RAM Optimizer by cloyenn"), or the "Vr" monogram/logo;
+  (d) Sell, rent, lease, monetize, bundle with paid products/services, or use the Software in any commercial or enterprise environment without a separate written commercial license; or
+  (e) Misrepresent the origin of the Software or claim authorship over any part of it.
+
+3. INTELLECTUAL PROPERTY & ORIGINAL IMPLEMENTATION
+The Software, its user interface, layout, "Vr" visual identity, and original C# / PowerShell implementation are the exclusive intellectual property of cloyenn. All Windows memory and telemetry operations invoke standard public/native Windows OS APIs (DXGI, PDH, User32, Kernel32, NTDLL) written in original source code by the Author.
+
+4. TERMINATION & ENFORCEMENT
+Any breach of Section 2 automatically and immediately terminates your license rights without notice. Unauthorized copies, mirrors, rebranded builds, or redistributable forks constitute copyright infringement and are subject to DMCA takedown notices and legal remedies under applicable law.
+
+5. SEVERABILITY
+If any provision of this License is held invalid or unenforceable, the remaining provisions shall remain in full force and effect.
+
+6. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY ("AS IS")
+THE SOFTWARE IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT. THE SOFTWARE MODIFIES USER-LEVEL WINDOWS VISUAL PREFERENCES (HKCU), TRIMS MEMORY WORKING SETS / STANDBY CACHE, AND TERMINATES USER-SELECTED APPLICATIONS AT YOUR OWN EXPLICIT DIRECTION. IN NO EVENT SHALL THE AUTHOR (CLOYENN) BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES, DATA LOSS, OR UNSAVED WORK ARISING OUT OF OR IN CONNECTION WITH THE USE OR INABILITY TO USE THIS SOFTWARE.

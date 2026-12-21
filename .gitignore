@@ -1,0 +1,18 @@
+# Runtime per-machine state & personal backups (never publish to GitHub)
+ajustes-originales.json
+fondo-original.*
+estado-sesion.json
+preferencias-programas.json
+
+# Build / release outputs & OS clutter
+release/
+*.lnk
+*.log
+*.bak
+backup-*/
+Screenshot_*.png
+shot_*.png
+*.tmp
+VramOptimizerCheck.exe
+Thumbs.db
+desktop.ini
