@@ -1,4 +1,4 @@
-﻿# VRAM & RAM Optimizer by cloyen_ — Optimize Windows VRAM/RAM & close selected background apps.
+﻿# VRAM & RAM Optimizer by cloyenn (GPL-3.0) — Optimize Windows VRAM/RAM & close selected background apps.
 # Uses a session mini-cache (estado-sesion.json + live check) to skip redundant Windows tweaks
 # and avoid unnecessary Explorer restarts (black screen) when Windows is already optimized.
 #
@@ -34,13 +34,22 @@ $cerrar = @(
 )
 
 $protegidos = @(
-    'dwm', 'explorer', 'csrss', 'System', 'Idle', 'Registry', 'smss', 'wininit', 'winlogon', 'services', 'lsass',
+    'dwm', 'explorer', 'csrss', 'System', 'Idle', 'Registry', 'Memory Compression', 'Secure System', 'smss', 'wininit', 'winlogon', 'services', 'lsass',
     'svchost', 'sihost', 'ShellHost', 'StartMenuExperienceHost', 'ShellExperienceHost', 'ctfmon', 'fontdrvhost',
     'LogonUI', 'LockApp', 'audiodg', 'dllhost', 'RuntimeBroker', 'taskhostw', 'ApplicationFrameHost',
-    'WmiPrvSE', 'SearchIndexer', 'conhost', 'OpenConsole', 'WindowsTerminal', 'cmd', 'powershell', 'pwsh',
-    'nvcontainer', 'NVDisplay.Container', 'RadeonSoftware', 'AMDRSServ', 'cncmd', 'igfxCUIService', 'igfxEM',
-    'MsMpEng', 'NisSrv', 'SecurityHealthService', 'SecurityHealthSystray',
-    'EasyAntiCheat', 'EasyAntiCheat_EOS', 'BEService', 'vgc', 'vgtray', 'RiotClientServices', 'RockstarService', 'PlayStationPC',
+    'WmiPrvSE', 'dasHost', 'spoolsv', 'SearchIndexer', 'conhost', 'OpenConsole', 'WindowsTerminal', 'cmd', 'powershell', 'pwsh',
+    'backgroundTaskHost', 'MoUsoCoreWorker', 'UsoClient', 'smartscreen', 'SecurityHealthHost', 'SecHealthUI',
+    'UserOOBEBroker', 'SystemSettings', 'SystemSettingsBroker', 'CredentialUIBroker', 'consent', 'CompPkgSrv',
+    'PickerHost', 'MusNotification', 'MusNotificationUx', 'DeviceCensus', 'CompatTelRunner', 'AggregatorHost',
+    'unsecapp', 'WUDFHost', 'upfc', 'tiworker', 'TrustedInstaller', 'PresentationFontCache', 'sppsvc', 'SgrmBroker',
+    'uhssvc', 'SettingSyncHost', 'prevhost', 'mobsync', 'FileCoAuth', 'GameBarFTServer', 'GameBarPresenceWriter',
+    'WindowsPackageManagerServer', 'wsl', 'wslservice', 'vmmem',
+    'nvcontainer', 'NVDisplay.Container', 'nvvsvc', 'nvxdsync', 'RadeonSoftware', 'AMDRSServ', 'cncmd', 'atiesrxx', 'atieclxx',
+    'igfxCUIService', 'igfxEM', 'igfxHK', 'igfxTray', 'OneApp.IGCC.WinService', 'IntelCpHDCPSvc',
+    'RtkAudUService64', 'RAVBg64', 'NahimicService', 'DolbyDAX2API',
+    'MsMpEng', 'MpDefenderCoreService', 'NisSrv', 'SecurityHealthService', 'SecurityHealthSystray',
+    'EasyAntiCheat', 'EasyAntiCheat_EOS', 'BEService', 'vgc', 'vgk', 'vgtray', 'faceitclient', 'faceitservice',
+    'RiotClientServices', 'RockstarService', 'PlayStationPC',
     'VRAM Optimizer', 'Modo Juego', 'vodka', 'game_scarlett_master'
 )
 

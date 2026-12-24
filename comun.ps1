@@ -1,4 +1,4 @@
-# Shared helpers for VRAM Optimizer by cloyen_ (optimizar.ps1 / restaurar.ps1).
+# Shared helpers for VRAM & RAM Optimizer by cloyenn (GPL-3.0).
 $fotoFile    = Join-Path $PSScriptRoot 'ajustes-originales.json'
 $fondoBase   = Join-Path $PSScriptRoot 'fondo-original'
 $sesionFile  = Join-Path $PSScriptRoot 'estado-sesion.json'

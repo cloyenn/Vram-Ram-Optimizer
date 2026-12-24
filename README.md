@@ -1,55 +1,66 @@
-# VRAM & RAM Optimizer by cloyenn
+# VRAM & RAM Optimizer by cloyenn (v1.1)
 
-Free, transparent Windows 10/11 utility (**v1.0**) to **reclaim GPU VRAM and System RAM for any demanding PC game** (designed for **all GPU memory capacities and types** — `2 GB–24+ GB` dedicated GDDR/HBM as well as integrated `iGPU/APU` unified shared memory).  
-Automatically adapts to your Windows display language (**English** / **Español**).
+Free, **100% Open Source (`GNU GPL v3.0`)** Windows 10/11 utility to **reclaim GPU VRAM, System RAM, and DXGI Video Memory budget for demanding PC games** — calibrated dynamically for **all GPU capacities and memory types** (`2 GB–24+ GB` dedicated GDDR/HBM and integrated `iGPU/APU`).
 
-> **Legal Notice:** Free for personal use with **readable source code for public security auditing**. All rights reserved (**copying, modifying, rebranding, forking for redistribution, or commercial use is strictly prohibited**). See [LICENSE.txt](LICENSE.txt).
+> **100% Transparent & Auditable:** Zero internet access, zero telemetry, zero hidden background services (~15 MB RAM while open; Windows registry/system tweaks run with **0% CPU / 0 MB RAM** in the background). Full readable C# and PowerShell source code is included under `fuente/` and root scripts.
 
 ---
 
-## Key Features / Características principales
+## What's New in v1.1 / Novedades en v1.1
 
-- **VRAM + RAM Optimizer (Native Windows APIs):**
-  - **Safe RAM Trim (No Admin, No Apps Closed):** Trims dormant Working Set RAM from background apps (`SetProcessWorkingSetSizeEx`) while protecting Windows, anti-cheats, your foreground app, and running games.
-  - **Optional Deep Windows Cache Clean (Admin UAC):** When enabled, invokes native Windows NT memory APIs (`NtSetSystemInformation`: low-priority standby purge, system file cache flush, and Win10/11 page combining) implemented in original C#.
-- **Live VRAM & RAM Telemetry:** Separates Windows vs Apps VRAM (in `MB`) and Free VRAM (in `GB` + `MB`), plus System RAM usage vs reclaimable cache.
-- **Heavy-App & Browser Confirmation:** `Auto-select` targets real VRAM consumers (including browsers), while browsers and heavy apps (`>= 250 MB` RAM or `>= 150 MB` VRAM) always show an explicit confirmation modal (`Cancel` / `Skip these` / `Yes, close them`) before closing.
-- **All GPU Vendors & Memory Types (NVIDIA, AMD, Intel + dGPU / iGPU / APU):** Uses DXGI (`IDXGIAdapter1`) and PDH counters.
-- **Full Windows (`HKCU`) & In-Game Settings View:** Displays all detected `HKCU` Windows tweaks (user-only, 100% reversible) plus GPU-calibrated In-Game recommendations.
-- **1-Click Restore (`Restaurar Windows`):** Backs up original settings (`ajustes-originales.json`) and wallpaper (`fondo-original.*`) before making changes.
+- **Dynamic Windows VRAM Reserve Tune (`System → VRAM Reserve` & `vram-reserva.cmd`):**
+  - Automatically detects your GPU capacity (`2 GB`, `4 GB`, `6 GB`, `8 GB`, `12+ GB`, or `iGPU/APU`) and reads your **live DXGI budget** (`IDXGIAdapter3::QueryVideoMemoryInfo`).
+  - Safely trims Windows' fixed WDDM reservation (`dxgmms2.sys`: `VideoMemoryFragmentationBuffer` & `ProcessBudgetCapBuffer`) in 3 calibrated presets (`Conservative`, `Balanced`, `Aggressive`) with live **MB and `%` gain calculations**, plus **1-click restore to Windows defaults**.
+  - **Honest Scale Notice:** Because Windows caps its default reserve at **`768 MB` max** (`512 + 256 MB`), freeing `~300–530 MB` makes a **major difference (`+6% to +14%`) on `2–6 GB` GPUs** (e.g. RTX 2060 6 GB jumping from `5,187 MB` to `5,597–5,716 MB` DXGI budget), moderate help on `8 GB` (`+4%–7%`), and minimal visible impact on `12–16+ GB` GPUs (`+2%–3%`).
+- **Clearer Available RAM Display (`Optimizer`):**
+  - Replaces confusing `"Reclaimable cache"` warnings with an unambiguous green meter: **`Available: X.X GB (free + standby)`** (`Blue: in use · Green: ready for games`), making it obvious that Windows standby memory is immediately reusable.
+- **Expanded System Hub (`System`):**
+  - **Performance:** Smart Auto-RAM cleaner with clear **`If RAM > 75% / 80% / 85%`** threshold toggle, **EcoQoS Efficiency Mode** for background browsers/Discord, **`0.5 ms` low-latency timer**, **Standby Guard** (`< 1.0 GB free`), Power Plan switcher, and SSD Hibernation toggle (`hiberfil.sys`).
+  - **Cleaner & GPU:** Quick cleanup for Windows/User Temp, Recycle Bin, Thumbnails, and **DirectX / NVIDIA / AMD Shader Caches**.
+  - **Network & Startup / Privacy & Apps:** Startup item toggle, 1-click DNS switcher + TCP low-latency tweaks, Windows telemetry/privacy controls, and optional UWP bloatware removal.
+- **Globe Language Switcher (`ES / EN / Auto`):**
+  - Auto-detects Windows display language on first launch (`Español` / `English`), with a **Globe button** in the top bar to switch anytime and save your choice locally.
 
 ---
 
 ## Quick Start / Uso rápido
-1. Download the ZIP from **GitHub Releases** and extract it to a folder.
-2. *(Optional)* Verify checksums in `SHA256SUMS.txt` or build yourself directly from readable source (see [SECURITY.md](SECURITY.md)).
-3. Run **`VRAM Optimizer.exe`** *(if Windows SmartScreen prompts because the binary is not EV code-signed, click **More info -> Run anyway** or compile locally via `compilar.ps1`)*.
-4. Click **Clean RAM only (keep apps)** to free dormant RAM without closing anything, or select background apps and click **Optimize**.
-5. Open **Tweaks** (`Ajustes`) to inspect all detected Windows settings (`HKCU`) and In-Game recommendations.
-6. After gaming, click **Restore Windows** (`Restaurar Windows`) to return animations, transparency, and your wallpaper.
 
-### CLI Usage (Optional)
+1. Download **`VRAM-Optimizer-v1.1.0-win64.zip`** from **GitHub Releases** and extract it to a folder.
+2. *(Optional)* Verify SHA-256 checksums against `SHA256SUMS.txt` or compile directly from source (see [SECURITY.md](SECURITY.md)).
+3. Run **`VRAM Optimizer.exe`** *(if Windows SmartScreen prompts because the binary is not EV code-signed, click **More info → Run anyway**, or compile it yourself locally via `fuente\compilar.ps1`)*.
+4. In **Optimizer**: click **Clean RAM only (keep apps)** or check background apps (`Auto-select` never closes your foreground app, protected OS processes, or running games; browsers & heavy apps always ask confirmation) and click **Optimize**.
+5. In **System → VRAM Reserve**: inspect your GPU's live DXGI budget, test **Conservative** or **Balanced**, and **reboot Windows** to apply (`0% CPU / 0 MB RAM` overhead while gaming).
+6. After gaming, click **Restore Windows** in **Optimizer** to revert visual `HKCU` effects and your desktop wallpaper in 1 click.
+
+### Standalone CLI Tools (Optional)
 ```powershell
 .\optimizar.ps1 -Simular               # Dry-run preview without changing or closing anything
 .\optimizar.ps1 -SoloRam               # Safe RAM working-set trim only, closing no apps
-.\optimizar.ps1 -ForzarWindows         # Force reapplying Windows tweaks ignoring session cache
-.\optimizar.ps1 -SoloAjustes           # Apply Windows tweaks + safe RAM trim only, closing no apps
-.\optimizar.ps1 -AplicarTweak gamedvr  # Apply a single internal Windows tweak
-.\optimizar.ps1 -RevertirTweak gamedvr # Revert a single internal Windows tweak
-.\restaurar.ps1                        # Restore original backed-up Windows settings
+.\optimizar.ps1 -SoloAjustes           # Apply HKCU visual tweaks + safe RAM trim only
+.\restaurar.ps1                        # Restore backed-up Windows HKCU settings & wallpaper
+.\vram-reserva.cmd                     # Interactive per-GPU DXGI VRAM reserve & audit CLI
 ```
 
 ---
 
 ## Build from Source / Compilar desde código fuente
+
 No Visual Studio or external downloads needed — build cleanly with Windows' built-in .NET 4 compiler:
+
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\fuente\compilar.ps1
 ```
-See [SECURITY.md](SECURITY.md) for the exact list of `HKCU` registry keys and SHA-256 verification steps.
+
+Or invoke `csc.exe` directly:
+```powershell
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /win32icon:.\fuente\icono.ico /out:".\VRAM Optimizer.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Core.dll .\fuente\VramOptimizer.cs
+```
+
+See [SECURITY.md](SECURITY.md) for the exact list of registry keys (`HKCU` and on-demand `HKLM`), protection rules, and SHA-256 verification steps.
 
 ---
 
 ## License / Licencia
-**Copyright (c) 2026 cloyenn. All Rights Reserved.**  
-Free personal use and read-only source inspection permitted. Copying, modifying, rebranding, public forking for redistribution, or commercial distribution is strictly prohibited. See [LICENSE.txt](LICENSE.txt).
+
+**Copyright (C) 2026 cloyenn — Licensed under GNU GPL v3.0 (`GPL-3.0-or-later`).**  
+Open source: anyone may inspect, fork, modify, build, and redistribute this software under the terms of **GPL-3.0**, provided derivative works remain open source under GPL-3.0 with original author credit (`cloyenn`) preserved. See [LICENSE.txt](LICENSE.txt).

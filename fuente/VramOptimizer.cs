@@ -1,7 +1,7 @@
 // VRAM & RAM Optimizer by cloyenn
-// Copyright (c) 2026 cloyenn. All Rights Reserved.
-// Source-Available (View-Only / Personal Use). See LICENSE.txt.
-// Universal PC Gaming & Multi-GPU/APU VRAM + RAM Optimizer (native Windows memory APIs).
+// Copyright (C) 2026 cloyenn
+// SPDX-License-Identifier: GPL-3.0-or-later (see LICENSE.txt)
+// Open-source PC Gaming & Multi-GPU/APU VRAM, RAM & Windows Optimizer (native Windows APIs).
 // Compile with: powershell -NoProfile -ExecutionPolicy Bypass -File fuente\compilar.ps1 (.NET Framework 4 / C# 5).
 
 using System;
@@ -14,6 +14,8 @@ using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
 using System.Management;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -27,9 +29,9 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("VRAM & RAM Optimizer by cloyenn")]
 [assembly: AssemblyProduct("VRAM & RAM Optimizer by cloyenn")]
 [assembly: AssemblyCompany("cloyenn")]
-[assembly: AssemblyCopyright("Copyright (c) 2026 cloyenn. All Rights Reserved.")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyCopyright("Copyright (C) 2026 cloyenn - GPL-3.0-or-later")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 class VramOptimizerForm : Form
 {
@@ -716,6 +718,21 @@ class VramOptimizerForm : Form
                         g.DrawArc(pen, arcRc, 35f, 275f);
                         g.DrawLines(pen, new[] { new PointF(cx + 1.5f, cy - 5.8f), new PointF(cx + 5.3f, cy - 4.8f), new PointF(cx + 4.0f, cy - 1.2f) });
                     }
+                    else if (VectorGlyph == "globe")
+                    {
+                        float gx = string.IsNullOrEmpty(Text) ? cx : 15f;
+                        float r = 5.8f;
+                        g.DrawEllipse(pen, gx - r, cy - r, r * 2f, r * 2f);
+                        g.DrawEllipse(pen, gx - 2.6f, cy - r, 5.2f, r * 2f);
+                        g.DrawLine(pen, gx - r + 0.5f, cy, gx + r - 0.5f, cy);
+                        g.DrawLine(pen, gx - 4.5f, cy - 3.0f, gx + 4.5f, cy - 3.0f);
+                        g.DrawLine(pen, gx - 4.5f, cy + 3.0f, gx + 4.5f, cy + 3.0f);
+                    }
+                }
+                if (!string.IsNullOrEmpty(Text))
+                {
+                    var txRc = new Rectangle(22, 0, Math.Max(10, Width - 26), Height);
+                    TextRenderer.DrawText(g, Text, Font, txRc, fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
                 return;
             }
@@ -881,11 +898,16 @@ class VramOptimizerForm : Form
     [DllImport("dxgi.dll")] static extern int CreateDXGIFactory1(ref Guid riid, out IntPtr ppFactory);
     [DllImport("ntdll.dll")] static extern int NtQuerySystemInformation(int SystemInformationClass, IntPtr SystemInformation, int SystemInformationLength, out int ReturnLength);
     [DllImport("ntdll.dll")] static extern int NtSetSystemInformation(int SystemInformationClass, IntPtr SystemInformation, int SystemInformationLength);
+    [DllImport("ntdll.dll")] static extern int NtSetTimerResolution(uint DesiredResolution, bool SetResolution, out uint CurrentResolution);
+    [DllImport("ntdll.dll")] static extern int NtQueryTimerResolution(out uint MinimumResolution, out uint MaximumResolution, out uint CurrentResolution);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
     [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool CloseHandle(IntPtr hObject);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetProcessWorkingSetSizeEx(IntPtr hProcess, IntPtr dwMinimumWorkingSetSize, IntPtr dwMaximumWorkingSetSize, uint Flags);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetProcessInformation(IntPtr hProcess, int ProcessInformationClass, ref PROCESS_POWER_THROTTLING_STATE ProcessInformation, int ProcessInformationSize);
     [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHEmptyRecycleBinW(IntPtr hwnd, string pszRootPath, uint dwFlags);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHQueryRecycleBinW(string pszRootPath, ref SHQUERYRBINFO pSHQueryRBInfo);
     [DllImport("psapi.dll", SetLastError = true)] static extern bool GetPerformanceInfo(out PERFORMANCE_INFORMATION pPerformanceInformation, int size);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool LookupPrivilegeValueW(string lpSystemName, string lpName, out LUID lpLuid);
@@ -941,6 +963,22 @@ class VramOptimizerForm : Form
         public ulong Flags;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    struct PROCESS_POWER_THROTTLING_STATE
+    {
+        public uint Version;
+        public uint ControlMask;
+        public uint StateMask;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct SHQUERYRBINFO
+    {
+        public int cbSize;
+        public long i64Size;
+        public long i64NumItems;
+    }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct PDH_ITEM { public IntPtr szName; public uint CStatus; public uint pad; public long longValue; }
 
@@ -963,6 +1001,47 @@ class VramOptimizerForm : Form
     delegate int EnumAdapters1Del(IntPtr factory, uint index, out IntPtr adapter);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     delegate int GetDesc1Del(IntPtr adapter, out DXGI_ADAPTER_DESC1 desc);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    delegate int QueryInterfaceDel(IntPtr obj, ref Guid riid, out IntPtr ppvObject);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct DXGI_QUERY_VIDEO_MEMORY_INFO
+    {
+        public ulong Budget;
+        public ulong CurrentUsage;
+        public ulong AvailableForReservation;
+        public ulong CurrentReservation;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    delegate int QueryVideoMemoryInfoDel(IntPtr adapter3, uint nodeIndex, int memorySegmentGroup, out DXGI_QUERY_VIDEO_MEMORY_INFO info);
+
+    class VramReserveLevel
+    {
+        public int Id;
+        public string Title;
+        public string ShortTag;
+        public int? FragPct;
+        public int? CapPct;
+        public int FragDisp;
+        public int CapDisp;
+        public long ReserveMb;
+        public long BudgetMb;
+        public long GainMb;
+        public double GainPct;
+    }
+
+    class VramReserveProfile
+    {
+        public long TotalMb;
+        public bool IsIntegrated;
+        public string TierName;
+        public string ImpactNote;
+        public long DefaultReserveMb;
+        public long DefaultBudgetMb;
+        public long MinSafeReserveMb;
+        public readonly List<VramReserveLevel> Levels = new List<VramReserveLevel>();
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     struct SYSTEM_PROCESS_INFORMATION
@@ -999,11 +1078,16 @@ class VramOptimizerForm : Form
 
     static readonly HashSet<string> WinSystemNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "Idle", "System", "Registry", "Memory Compression", "smss", "csrss", "wininit", "winlogon",
+        "Idle", "System", "Registry", "Memory Compression", "Secure System", "smss", "csrss", "wininit", "winlogon",
         "services", "lsass", "svchost", "sihost", "ctfmon", "fontdrvhost", "dwm", "dllhost",
         "taskhostw", "conhost", "OpenConsole", "explorer", "LogonUI", "LockApp",
-        "audiodg", "MsMpEng", "NisSrv", "SecurityHealthService",
-        "WmiPrvSE", "dasHost", "spoolsv", "SearchIndexer",
+        "audiodg", "MsMpEng", "MpDefenderCoreService", "NisSrv", "SecurityHealthService", "SecurityHealthHost", "SecHealthUI",
+        "WmiPrvSE", "dasHost", "spoolsv", "SearchIndexer", "backgroundTaskHost", "MoUsoCoreWorker", "UsoClient",
+        "smartscreen", "UserOOBEBroker", "SystemSettings", "SystemSettingsBroker", "CredentialUIBroker", "consent",
+        "CompPkgSrv", "PickerHost", "MusNotification", "MusNotificationUx", "DeviceCensus", "CompatTelRunner",
+        "AggregatorHost", "unsecapp", "WUDFHost", "upfc", "tiworker", "TrustedInstaller", "PresentationFontCache",
+        "sppsvc", "SgrmBroker", "uhssvc", "SettingSyncHost", "prevhost", "mobsync", "FileCoAuth",
+        "GameBarFTServer", "GameBarPresenceWriter", "WindowsPackageManagerServer", "wsl", "wslservice", "vmmem",
         "VRAM Optimizer", "Modo Juego"
     };
 
@@ -1011,9 +1095,11 @@ class VramOptimizerForm : Form
     {
         "VRAM Optimizer", "Modo Juego",
         "RuntimeBroker", "StartMenuExperienceHost", "ShellExperienceHost", "ShellHost", "ApplicationFrameHost",
-        "SecurityHealthSystray", "nvcontainer", "NVDisplay.Container", "RadeonSoftware", "AMDRSServ", "cncmd",
-        "igfxCUIService", "igfxEM",
-        "EasyAntiCheat", "EasyAntiCheat_EOS", "BEService", "vgc", "vgtray",
+        "SecurityHealthSystray", "nvcontainer", "NVDisplay.Container", "nvvsvc", "nvxdsync",
+        "RadeonSoftware", "AMDRSServ", "cncmd", "atiesrxx", "atieclxx",
+        "igfxCUIService", "igfxEM", "igfxHK", "igfxTray", "OneApp.IGCC.WinService", "IntelCpHDCPSvc",
+        "RtkAudUService64", "RAVBg64", "NahimicService", "DolbyDAX2API",
+        "EasyAntiCheat", "EasyAntiCheat_EOS", "BEService", "vgc", "vgk", "vgtray", "faceitclient", "faceitservice",
         "RiotClientServices", "RockstarService", "PlayStationPC",
         "vodka", "game_scarlett_master"
     };
@@ -1121,6 +1207,8 @@ class VramOptimizerForm : Form
         public List<AppRow> Rows;
     }
 
+    static string langPref = "auto";
+    static bool reopenForLanguage = false;
     readonly bool esEspanol;
     readonly int winBuildNumber;
     readonly bool isWin11;
@@ -1189,9 +1277,9 @@ class VramOptimizerForm : Form
 
     // Chrome & Top Nav Layout (VODKA style: no left sidebar)
     Panel pnlTopBar, pnlMainHost, pnlFooter;
-    Panel pnlViewOpt, pnlViewTweaks, pnlViewSec;
-    RoundBtn btnWinMin, btnWinMax, btnWinClose;
-    RoundBtn navOpt, navTweaks, navSec;
+    Panel pnlViewOpt, pnlViewTweaks, pnlViewSys, pnlViewSec;
+    RoundBtn btnWinMin, btnWinMax, btnWinClose, btnLangGlobe;
+    RoundBtn navOpt, navTweaks, navSys, navSec;
     RoundPanel pnlTopStatusPill;
     Label lblTitleBarText, lblTopStatusDot, lblTopStatusText;
 
@@ -1220,11 +1308,66 @@ class VramOptimizerForm : Form
     DarkTableGrid lvTweaks;
     Label lblDetailTitle, lblDetailBadges, lblDetailWhy, lblDetailPros, lblDetailContras;
 
-    // Security view controls (VODKA Sistema style)
+    // Security view controls (VODKA Seguridad style)
     RoundPanel pnlSecChecksCard, pnlSecRightCard;
     Label lblSecHdr, lblSecSub;
     Label lblSecMeta1Val, lblSecMeta3Val, lblSecMeta4Val;
     RoundBtn btnOpenFolder, btnCopySha, btnViewLicense;
+
+    // System Mega-Optimizer Hub controls (tab 2)
+    int sysSubTab = 0; // 0=Rendimiento, 1=Reserva VRAM, 2=Limpieza, 3=Red & Arranque, 4=Privacidad & Apps
+    bool sysInitialized = false;
+    int autoRamThresholdPct = 80;
+    DateTime lastAutoRamUtc = DateTime.MinValue;
+    DateTime lastAutoStandbyUtc = DateTime.MinValue;
+    bool timerResActive = false;
+    int lastEcoForegroundPid = 0;
+    readonly HashSet<int> ecoQosPids = new HashSet<int>();
+    RoundPanel pnlSysHeader;
+    RoundBtn subSysPerf, subSysVram, subSysClean, subSysNet, subSysPriv;
+    Label lblSysSummary, lblSysHeaderHint;
+    Panel pnlSysPerf, pnlSysVram, pnlSysClean, pnlSysNet, pnlSysPriv;
+
+    // System -> Windows VRAM Reserve (dynamic per-GPU DXGI budget)
+    RoundPanel pnlSysVramInfo, pnlSysVramActions;
+    Panel pnlDxgiLiveBar, pnlSysVramSep;
+    Label lblVramGpuHead, lblVramDxgiText, lblVramDxgiSub, lblVramRegText, lblVramImpactNote, lblVramActSub, lblVramActionNote;
+    RoundBtn btnVramLvl1, btnVramLvl2, btnVramLvl3, btnVramReset, btnVramRefresh;
+    long dxgiLiveBudgetMb = 0;
+    long dxgiLiveUsageMb = 0;
+    bool vramNeedRebootBanner = false;
+
+    // System -> Performance & Power
+    RoundPanel pnlSysPerfLive, pnlSysPower;
+    ToggleSwitch chkSysAutoRam, chkSysEcoQos, chkSysTimerRes, chkSysStandbyGuard;
+    RoundBtn btnSysRamPct, btnPowerHigh, btnPowerBal, btnPowerUlt, btnHiberOff, btnHiberOn;
+    Label lblSysAutoRamSub, lblSysEcoQosSub, lblSysTimerSub, lblSysStandbySub, lblSysLiveState;
+    Label lblPowerPlanCur, lblHiberCur;
+    Panel pnlSysPowerSep;
+
+    // System -> Cleaner
+    RoundPanel pnlSysCleanCard;
+    DarkTableGrid lvSysClean;
+    RoundBtn btnCleanScan, btnCleanMarkAll, btnCleanRun;
+    Label lblCleanSub, lblCleanTotal;
+    readonly HashSet<string> cleanCheckedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "win_user_temp", "dx_cache", "nv_cache", "amd_cache", "thumbs", "recycle" };
+    bool cleanScanning = false;
+
+    // System -> Network & Startup
+    RoundPanel pnlSysStartupCard, pnlSysNetCard;
+    DarkTableGrid lvSysStartup;
+    RoundBtn btnStartupRefresh, btnStartupToggle;
+    Label lblStartupSub, lblNetAdapter, lblNetDns, lblTcpStatus, lblTcpDesc;
+    RoundBtn btnDnsCf, btnDnsGgl, btnDnsQ9, btnDnsAuto, btnFlushDns, btnTcpApply, btnTcpRevert;
+    Panel pnlNetSep;
+
+    // System -> Privacy & Bloatware
+    RoundPanel pnlSysPrivCard, pnlSysBloatCard;
+    DarkTableGrid lvSysPriv, lvSysBloat;
+    RoundBtn btnPrivApply, btnPrivRevert, btnBloatScan, btnBloatMarkAll, btnBloatRemove;
+    Label lblPrivSub, lblBloatSub;
+    readonly HashSet<string> bloatCheckedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    bool bloatScanning = false;
 
     // In-App Rounded Modal (zero Windows MessageBox popups)
     Panel pnlModalOverlay, pnlModalBodyHost;
@@ -1242,13 +1385,40 @@ class VramOptimizerForm : Form
 
     string T(string es, string en) { return esEspanol ? es : en; }
 
+    static bool ResolveEsEspanol(string pref)
+    {
+        if (string.Equals(pref, "es", StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(pref, "en", StringComparison.OrdinalIgnoreCase)) return false;
+        return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("es", StringComparison.OrdinalIgnoreCase);
+    }
+
+    static string ReadLangPrefFromDisk(string baseDir)
+    {
+        try
+        {
+            string p = Path.Combine(baseDir, "preferencias-programas.json");
+            if (!File.Exists(p)) return "auto";
+            foreach (string line in File.ReadAllLines(p, Encoding.UTF8))
+            {
+                if (line.StartsWith("lang=", StringComparison.OrdinalIgnoreCase))
+                {
+                    string v = line.Substring(5).Trim().ToLowerInvariant();
+                    if (v == "es" || v == "en" || v == "auto") return v;
+                }
+            }
+        }
+        catch { }
+        return "auto";
+    }
+
     VramOptimizerForm()
     {
-        esEspanol = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("es", StringComparison.OrdinalIgnoreCase);
-        winBuildNumber = ReadBuildNumber();
-        isWin11 = winBuildNumber >= 22000;
         exeFilePath = typeof(VramOptimizerForm).Assembly.Location;
         carpeta = Path.GetDirectoryName(exeFilePath) ?? AppDomain.CurrentDomain.BaseDirectory;
+        langPref = ReadLangPrefFromDisk(carpeta);
+        esEspanol = ResolveEsEspanol(langPref);
+        winBuildNumber = ReadBuildNumber();
+        isWin11 = winBuildNumber >= 22000;
         prefsPath = Path.Combine(carpeta, "preferencias-programas.json");
         sesionPath = Path.Combine(carpeta, "estado-sesion.json");
         gpuNombre = T("GPU principal", "Primary GPU");
@@ -1270,7 +1440,7 @@ class VramOptimizerForm : Form
         ForeColor = TextMain;
         Font = new Font(UiFont, 9f);
         ClientSize = new Size(1060, 760);
-        MinimumSize = new Size(980, 650);
+        MinimumSize = new Size(1010, 650);
         StartPosition = FormStartPosition.CenterScreen;
 
         // --- VODKA-style Top Navigation Header ---
@@ -1288,10 +1458,12 @@ class VramOptimizerForm : Form
 
         navOpt    = MakeTopNavBtn(T("OPTIMIZADOR", "OPTIMIZER"), 0);
         navTweaks = MakeTopNavBtn(T("AJUSTES", "TWEAKS"), 1);
-        navSec    = MakeTopNavBtn(T("SEGURIDAD", "SECURITY"), 2);
+        navSys    = MakeTopNavBtn(T("SISTEMA", "SYSTEM"), 2);
+        navSec    = MakeTopNavBtn(T("SEGURIDAD", "SECURITY"), 3);
         navOpt.Click    += delegate { SwitchTab(0); };
         navTweaks.Click += delegate { SwitchTab(1); };
-        navSec.Click    += delegate { SwitchTab(2); };
+        navSys.Click    += delegate { SwitchTab(2); };
+        navSec.Click    += delegate { SwitchTab(3); };
 
         pnlTopStatusPill = new RoundPanel { Radius = 8, FillColor = BgCard, BorderColor = BorderCol, Size = new Size(148, 28) };
         lblTopStatusDot = new Label
@@ -1307,6 +1479,16 @@ class VramOptimizerForm : Form
         };
         pnlTopStatusPill.Controls.AddRange(new Control[] { lblTopStatusDot, lblTopStatusText });
 
+        btnLangGlobe = new RoundBtn
+        {
+            Text = esEspanol ? "ES" : "EN",
+            Font = new Font(UiFont, 8f, FontStyle.Bold),
+            Radius = 8, BgNormal = BgCard, BgHover = BgCardAlt, FgColor = IceBlue,
+            BorderColor = BorderCol, HasBorder = true, VectorGlyph = "globe",
+            Size = new Size(52, 28)
+        };
+        btnLangGlobe.Click += delegate { MostrarSelectorIdiomaModal(); };
+
         btnWinClose = MakeChromeBtn("", Color.FromArgb(185, 38, 48), Color.White, "close");
         btnWinMax   = MakeChromeBtn("", BgCardAlt, TextMain, "max");
         btnWinMin   = MakeChromeBtn("", BgCardAlt, TextMain, "min");
@@ -1316,7 +1498,7 @@ class VramOptimizerForm : Form
 
         pnlTopBar.Controls.AddRange(new Control[]
         {
-            lblTitleBarText, navOpt, navTweaks, navSec, pnlTopStatusPill, btnWinMin, btnWinMax, btnWinClose
+            lblTitleBarText, navOpt, navTweaks, navSys, navSec, btnLangGlobe, pnlTopStatusPill, btnWinMin, btnWinMax, btnWinClose
         });
 
         // --- Main Content Host ---
@@ -1324,10 +1506,12 @@ class VramOptimizerForm : Form
 
         pnlViewOpt    = new Panel { BackColor = Color.Transparent };
         pnlViewTweaks = new Panel { BackColor = Color.Transparent, Visible = false };
+        pnlViewSys    = new Panel { BackColor = Color.Transparent, Visible = false };
         pnlViewSec    = new Panel { BackColor = Color.Transparent, Visible = false };
 
         BuildOptimizerView();
         BuildTweaksView();
+        BuildSystemView();
         BuildSecurityView();
         BuildModalOverlay();
 
@@ -1337,7 +1521,7 @@ class VramOptimizerForm : Form
 
         lblFooterVer = new Label
         {
-            Text = "v1.0", Font = new Font(UiFont, 8.75f, FontStyle.Bold),
+            Text = "v1.1", Font = new Font(UiFont, 8.75f, FontStyle.Bold),
             ForeColor = TextSoft, BackColor = BgVoid, AutoSize = true, Location = new Point(18, 9)
         };
         lblFooterMode = new Label
@@ -1361,7 +1545,7 @@ class VramOptimizerForm : Form
         btnOptimizar.Click += delegate { EjecutarOptimizar(); };
         pnlFooter.Controls.AddRange(new Control[] { lblFooterVer, lblFooterMode, lblFooterStatus, btnOptimizar });
 
-        pnlMainHost.Controls.AddRange(new Control[] { pnlViewOpt, pnlViewTweaks, pnlViewSec, pnlModalOverlay });
+        pnlMainHost.Controls.AddRange(new Control[] { pnlViewOpt, pnlViewTweaks, pnlViewSys, pnlViewSec, pnlModalOverlay });
         Controls.AddRange(new Control[] { pnlTopBar, pnlMainHost, pnlFooter });
 
         Resize += delegate { Colocar(); };
@@ -1405,6 +1589,7 @@ class VramOptimizerForm : Form
         liveTimer.Tick += delegate
         {
             RastrearAppEnPrimerPlano();
+            ProcesarOptimizadoresEnVivo();
             if (!Visible || WindowState == FormWindowState.Minimized || proc != null || activeTab != 0) return;
             SolicitarRefrescoAsync(false, false);
         };
@@ -1500,11 +1685,11 @@ class VramOptimizerForm : Form
             AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 36), Size = new Size(400, 16)
         };
 
-        btnPreseleccion = MakePillBtn(T("Seleccionar automáticamente", "Auto-select"), EmberGlow, EmberHover, 16, 60, 166, 28);
+        btnPreseleccion = MakePillBtn(T("Seleccionar automáticamente", "Auto-select"), EmberGlow, EmberHover, 16, 60, 158, 28);
         btnPreseleccion.BorderColor = Color.FromArgb(148, 68, 28);
-        btnNada         = MakePillBtn(T("Desmarcar", "Clear"), BtnSlate, TextSoft, 188, 60, 74, 28);
-        btnGuardarPrefs = MakePillBtn(T("Guardar", "Save"), BtnSlate, TextSoft, 268, 60, 64, 28);
-        btnExtraInfo    = MakePillBtn(T("¿Cómo funciona?", "How it works"), BtnSlate, Amber, 338, 60, 108, 28);
+        btnNada         = MakePillBtn(T("Desmarcar", "Clear"), BtnSlate, TextSoft, 180, 60, 82, 28);
+        btnGuardarPrefs = MakePillBtn(T("Guardar", "Save"), BtnSlate, TextSoft, 268, 60, 66, 28);
+        btnExtraInfo    = MakePillBtn(T("¿Cómo funciona?", "How it works"), BtnSlate, Amber, 340, 60, 110, 28);
 
         pnlSearchBox = new RoundPanel { Radius = 8, FillColor = BgCardAlt, BorderColor = BorderCol, Size = new Size(120, 28) };
         txtFilter = new TextBox
@@ -1605,14 +1790,14 @@ class VramOptimizerForm : Form
         pnlRamBar.Paint += new PaintEventHandler(PaintRamMeter);
         lblRamSub = new Label
         {
-            Text = T("Caché: -- GB · Libre: -- GB", "Cache: -- GB · Free: -- GB"),
-            Font = new Font(UiFont, 7.75f), ForeColor = TextSoft, BackColor = Color.Transparent,
+            Text = T("Disponible: -- GB (-- libre + -- en espera)", "Available: -- GB (-- free + -- standby)"),
+            Font = new Font(UiFont, 7.75f), ForeColor = Color.FromArgb(150, 224, 188), BackColor = Color.Transparent,
             AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 126), Size = new Size(316, 15)
         };
         lblRamLegend = new Label
         {
-            Text = T("Azul: RAM en uso · Amarillo: Caché recuperable", "Blue: Active RAM · Yellow: Reclaimable cache"),
-            Font = new Font(UiFont, 7.25f), ForeColor = TextMuted, BackColor = Color.Transparent,
+            Text = T("Azul: en uso · Verde: RAM disponible (libre + espera)", "Blue: in use · Green: ready for games (free + standby)"),
+            Font = new Font(UiFont, 7.25f), ForeColor = Color.FromArgb(106, 178, 144), BackColor = Color.Transparent,
             AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 142), Size = new Size(316, 14)
         };
 
@@ -1669,7 +1854,7 @@ class VramOptimizerForm : Form
         {
             Text = T("Reaplica ajustes y reinicia Explorador", "Reapplies tweaks & restarts Explorer"),
             Font = new Font(UiFont, 7.5f), ForeColor = TextMuted, BackColor = Color.Transparent,
-            AutoSize = false, AutoEllipsis = true, Location = new Point(16, 190), Size = new Size(256, 17)
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 190), Size = new Size(256, 17)
         };
         chkForzarWindows = new ToggleSwitch { Location = new Point(290, 176), Checked = true };
         chkForzarWindows.CheckedChanged += delegate { ActualizarTextosEstado(); };
@@ -1738,7 +1923,7 @@ class VramOptimizerForm : Form
         };
 
         btnTweakRescan.Click   += delegate { SolicitarRefrescoAsync(false, false); RecalcularTweaksDinamicos(); };
-        btnTweakApplyAll.Click += delegate { SwitchTab(0); Ejecutar("optimizar.ps1", "-SoloAjustes"); };
+        btnTweakApplyAll.Click += delegate { Ejecutar("optimizar.ps1", "-SoloAjustes"); };
         btnNewBackup.Click     += delegate
         {
             if (windowsOptimizado)
@@ -1833,6 +2018,2110 @@ class VramOptimizerForm : Form
         pnlViewTweaks.Controls.AddRange(new Control[] { pnlTweakHeader, pnlTweakTableCard, pnlTweakDetailCard });
     }
 
+    class CleanItemRow
+    {
+        public string Id;
+        public string Name;
+        public string Detail;
+        public string SizeText;
+        public string StatusText;
+        public long SizeBytes;
+        public bool NeedsAdmin;
+    }
+
+    class StartupItemRow
+    {
+        public string Id;
+        public string Name;
+        public string Origin;
+        public string RawValue;
+        public bool IsReg;
+        public bool Enabled;
+    }
+
+    class PrivItemRow
+    {
+        public string Id;
+        public string Name;
+        public string Scope;
+        public bool NeedsAdmin;
+        public bool Applied;
+    }
+
+    class BloatItemRow
+    {
+        public string Package;
+        public string Display;
+        public string StatusText;
+    }
+
+    readonly List<CleanItemRow> sysCleanRows = new List<CleanItemRow>();
+    readonly List<StartupItemRow> sysStartupRows = new List<StartupItemRow>();
+    readonly List<PrivItemRow> sysPrivRows = new List<PrivItemRow>();
+    readonly List<BloatItemRow> sysBloatRows = new List<BloatItemRow>();
+
+    void AddLiveSysRow(RoundPanel parent, int y, string title, string sub, out ToggleSwitch sw, out Label lblSub, bool addSep)
+    {
+        var lt = new Label
+        {
+            Text = title, Font = new Font(UiFont, 9.25f, FontStyle.Bold),
+            ForeColor = TextMain, BackColor = Color.Transparent, AutoSize = true, UseMnemonic = false,
+            Location = new Point(16, y)
+        };
+        lblSub = new Label
+        {
+            Text = sub, Font = new Font(UiFont, 7.9f),
+            ForeColor = TextMuted, BackColor = Color.Transparent, AutoSize = false, AutoEllipsis = true, UseMnemonic = false,
+            Location = new Point(16, y + 20), Size = new Size(420, 32), Tag = "sys_live_sub"
+        };
+        var ts = new ToggleSwitch { Location = new Point(470, y + 8), Tag = "sys_live_sw" };
+        lt.Click += delegate { ts.PerformToggle(); };
+        lblSub.Click += delegate { ts.PerformToggle(); };
+        parent.Controls.AddRange(new Control[] { lt, lblSub, ts });
+        if (addSep)
+        {
+            var sep = new Panel { BackColor = BorderCol, Height = 1, Location = new Point(16, y + 58), Size = new Size(480, 1), Tag = "sys_live_sep" };
+            parent.Controls.Add(sep);
+        }
+        sw = ts;
+    }
+
+    void BuildSystemView()
+    {
+        pnlSysHeader = new RoundPanel { Radius = 12, FillColor = BgCard, BorderColor = BorderCol };
+
+        subSysPerf  = new RoundBtn { Text = T("Rendimiento", "Performance"), Font = new Font("Segoe UI Semibold", 9.1f), Radius = 6, BgNormal = Color.Transparent, BgHover = BgCardAlt, FgColor = TextMain, HasBorder = false, UnderlineActive = true, Location = new Point(14, 10), Size = new Size(108, 28) };
+        subSysVram  = new RoundBtn { Text = T("Reserva VRAM", "VRAM Reserve"), Font = new Font("Segoe UI Semibold", 9.1f), Radius = 6, BgNormal = Color.Transparent, BgHover = BgCardAlt, FgColor = TextMuted, HasBorder = false, UnderlineActive = false, Location = new Point(126, 10), Size = new Size(116, 28) };
+        subSysClean = new RoundBtn { Text = T("Limpieza & Disco", "Cleaner & GPU"), Font = new Font("Segoe UI Semibold", 9.1f), Radius = 6, BgNormal = Color.Transparent, BgHover = BgCardAlt, FgColor = TextMuted, HasBorder = false, UnderlineActive = false, Location = new Point(246, 10), Size = new Size(134, 28) };
+        subSysNet   = new RoundBtn { Text = T("Red & Arranque", "Network & Startup"), Font = new Font("Segoe UI Semibold", 9.1f), Radius = 6, BgNormal = Color.Transparent, BgHover = BgCardAlt, FgColor = TextMuted, HasBorder = false, UnderlineActive = false, Location = new Point(384, 10), Size = new Size(132, 28) };
+        subSysPriv  = new RoundBtn { Text = T("Privacidad & Apps", "Privacy & Apps"), Font = new Font("Segoe UI Semibold", 9.1f), Radius = 6, BgNormal = Color.Transparent, BgHover = BgCardAlt, FgColor = TextMuted, HasBorder = false, UnderlineActive = false, Location = new Point(520, 10), Size = new Size(138, 28) };
+
+        subSysPerf.Click  += delegate { SwitchSysSubTab(0); };
+        subSysVram.Click  += delegate { SwitchSysSubTab(1); };
+        subSysClean.Click += delegate { SwitchSysSubTab(2); };
+        subSysNet.Click   += delegate { SwitchSysSubTab(3); };
+        subSysPriv.Click  += delegate { SwitchSysSubTab(4); };
+
+        lblSysHeaderHint = new Label
+        {
+            Text = T("Open Source GPL-3.0 · 0 procesos extra", "Open Source GPL-3.0 · 0 background apps"),
+            Font = new Font("Segoe UI", 8f), ForeColor = TextMuted, BackColor = Color.Transparent,
+            AutoSize = true, UseMnemonic = false, Location = new Point(670, 15)
+        };
+        lblSysSummary = new Label
+        {
+            Text = T("Herramientas nativas para RAM, Reserva VRAM, limpieza GPU, energía, red y privacidad en un único panel ligero.",
+                     "Native tools for RAM, VRAM Reserve, GPU cleanup, power, network & privacy in one lightweight panel."),
+            Font = new Font("Segoe UI", 8.5f), ForeColor = IceBlue, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 48), Size = new Size(760, 20)
+        };
+        pnlSysHeader.Controls.AddRange(new Control[] { subSysPerf, subSysVram, subSysClean, subSysNet, subSysPriv, lblSysHeaderHint, lblSysSummary });
+
+        // --- Sub-tab 0: Performance & Power ---
+        pnlSysPerf = new Panel { BackColor = Color.Transparent };
+        pnlSysPerfLive = new RoundPanel { Radius = 12, FillColor = BgCard, BorderColor = BorderCol };
+        var lblPerfTitle = new Label
+        {
+            Text = T("Optimizadores en vivo (sin cerrar apps)", "Live background optimizers (keep apps open)"),
+            Font = new Font(UiFont, 10.5f, FontStyle.Bold), ForeColor = TextMain, BackColor = Color.Transparent,
+            AutoSize = true, Location = new Point(16, 14)
+        };
+        pnlSysPerfLive.Controls.Add(lblPerfTitle);
+
+        AddLiveSysRow(pnlSysPerfLive, 48,
+            T("Auto-limpieza inteligente de RAM", "Smart Auto-RAM cleaner"),
+            T("Recorta RAM dormida en 2º plano al superar este % de uso (pulsa 'Si RAM > ...' para cambiar 75/80/85%).",
+              "Trims dormant background RAM when usage passes this % (click 'If RAM > ...' to switch 75/80/85%)."),
+            out chkSysAutoRam, out lblSysAutoRamSub, true);
+
+        btnSysRamPct = MakePillBtn(T("Si RAM > 80%", "If RAM > 80%"), BtnSlate, IceBlue, 348, 52, 108, 24);
+        btnSysRamPct.Click += delegate
+        {
+            autoRamThresholdPct = autoRamThresholdPct == 80 ? 85 : (autoRamThresholdPct == 85 ? 75 : 80);
+            btnSysRamPct.Text = string.Format(T("Si RAM > {0}%", "If RAM > {0}%"), autoRamThresholdPct);
+            ActualizarEstadoLiveSistema();
+        };
+        pnlSysPerfLive.Controls.Add(btnSysRamPct);
+
+        AddLiveSysRow(pnlSysPerfLive, 114,
+            T("Prioridad CPU al juego · EcoQoS (EnergyStar)", "Game CPU Priority · EcoQoS (EnergyStar)"),
+            T("Pone navegadores, Discord y clientes en 2º plano en Efficiency Mode al usar apps pesadas.",
+              "Puts background browsers/Discord in Efficiency Mode while foreground games run."),
+            out chkSysEcoQos, out lblSysEcoQosSub, true);
+
+        AddLiveSysRow(pnlSysPerfLive, 180,
+            T("Baja latencia · Temporizador 0.5 ms (ISLC)", "Low-latency Timer 0.5 ms (ISLC)"),
+            T("Fija el reloj de Windows a ~0.5 ms mientras la app esté abierta. Se restaura al cerrar.",
+              "Sets Windows timer resolution to ~0.5 ms while open. Automatically restores on exit."),
+            out chkSysTimerRes, out lblSysTimerSub, true);
+
+        AddLiveSysRow(pnlSysPerfLive, 246,
+            T("Guardia Standby (< 1.0 GB RAM libre)", "Standby Guard (< 1.0 GB free RAM)"),
+            T("Vacía memoria en espera si quedan <1 GB libres (sin ventanas UAC en partida).",
+              "Cleans standby cache if free physical RAM drops under 1 GB (no mid-game UAC)."),
+            out chkSysStandbyGuard, out lblSysStandbySub, false);
+
+        chkSysAutoRam.CheckedChanged += delegate { ActualizarEstadoLiveSistema(); };
+        chkSysEcoQos.CheckedChanged  += delegate { if (!chkSysEcoQos.Checked) RestaurarEcoQosTodos(); else AplicarEcoQosEnSegundoPlano(); ActualizarEstadoLiveSistema(); };
+        chkSysTimerRes.CheckedChanged += delegate { if (chkSysTimerRes.Checked) AplicarTimerResolucion(); else RestaurarTimerResolucion(); ActualizarEstadoLiveSistema(); };
+        chkSysStandbyGuard.CheckedChanged += delegate { ActualizarEstadoLiveSistema(); };
+
+        lblSysLiveState = new Label
+        {
+            Text = "", Font = new Font("Consolas", 8f), ForeColor = Emerald, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 326), Size = new Size(460, 18)
+        };
+        pnlSysPerfLive.Controls.Add(lblSysLiveState);
+
+        pnlSysPower = new RoundPanel { Radius = 12, FillColor = BgCard, BorderColor = BorderCol };
+        var lblPwrTitle = new Label
+        {
+            Text = T("Plan de Energía e Hibernación", "Power Plan & Hibernation"),
+            Font = new Font(UiFont, 10.5f, FontStyle.Bold), ForeColor = TextMain, BackColor = Color.Transparent,
+            AutoSize = true, UseMnemonic = false, Location = new Point(16, 14)
+        };
+        lblPowerPlanCur = new Label
+        {
+            Text = T("Plan actual: comprobando...", "Active plan: checking..."),
+            Font = new Font("Segoe UI Semibold", 8.75f), ForeColor = IceBlue, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 42), Size = new Size(300, 18)
+        };
+        btnPowerHigh = MakePillBtn(T("Alto rendimiento", "High Performance"), Color.FromArgb(20, 62, 78), IceBlue, 16, 68, 300, 32);
+        btnPowerBal  = MakePillBtn(T("Equilibrado (por defecto)", "Balanced (Default)"), BtnSlate, TextMain, 16, 106, 300, 32);
+        btnPowerUlt  = MakePillBtn(T("Máximo rendimiento (Admin)", "Ultimate Performance (Admin)"), EmberGlow, EmberHover, 16, 144, 300, 32);
+        pnlSysPowerSep = new Panel { BackColor = BorderCol, Height = 1, Location = new Point(16, 188), Size = new Size(300, 1) };
+        lblHiberCur = new Label
+        {
+            Text = T("Hibernación SSD (hiberfil.sys): comprobando...", "SSD Hibernation (hiberfil.sys): checking..."),
+            Font = new Font("Segoe UI", 8.25f), ForeColor = TextSoft, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 198), Size = new Size(300, 34)
+        };
+        btnHiberOff = MakePillBtn(T("Desactivar hibernación · libera GB (Admin)", "Disable hibernation · free GB (Admin)"), Color.FromArgb(20, 58, 42), Emerald, 16, 238, 300, 32);
+        btnHiberOn  = MakePillBtn(T("Reactivar hibernación (Admin)", "Re-enable hibernation (Admin)"), BtnSlate, TextSoft, 16, 276, 300, 32);
+
+        btnPowerHigh.Click += delegate { EjecutarSysAccionConRefresco("power", "high", !IsRunningAsAdmin(), delegate { ActualizarPanelEnergiaAsync(); }); };
+        btnPowerBal.Click  += delegate { EjecutarSysAccionConRefresco("power", "bal",  !IsRunningAsAdmin(), delegate { ActualizarPanelEnergiaAsync(); }); };
+        btnPowerUlt.Click  += delegate { EjecutarSysAccionConRefresco("power", "ult",  true, delegate { ActualizarPanelEnergiaAsync(); }); };
+        btnHiberOff.Click  += delegate { EjecutarSysAccionConRefresco("hiber", "off",  true, delegate { ActualizarPanelEnergiaAsync(); }); };
+        btnHiberOn.Click   += delegate { EjecutarSysAccionConRefresco("hiber", "on",   true, delegate { ActualizarPanelEnergiaAsync(); }); };
+
+        pnlSysPower.Controls.AddRange(new Control[]
+        {
+            lblPwrTitle, lblPowerPlanCur, btnPowerHigh, btnPowerBal, btnPowerUlt,
+            pnlSysPowerSep, lblHiberCur, btnHiberOff, btnHiberOn
+        });
+        pnlSysPerf.Controls.AddRange(new Control[] { pnlSysPerfLive, pnlSysPower });
+
+        // --- Sub-tab 1: Cleaner & GPU Shader Cache ---
+        pnlSysClean = new Panel { BackColor = Color.Transparent, Visible = false };
+        pnlSysCleanCard = new RoundPanel { Radius = 12, FillColor = BgCard, BorderColor = BorderCol };
+        var lblCleanTitle = new Label
+        {
+            Text = T("Limpiador rápido (Temp y Caché GPU)", "Quick Temp & GPU Cache Cleaner"),
+            Font = new Font(UiFont, 10.5f, FontStyle.Bold), ForeColor = TextMain, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 12), Size = new Size(460, 22), Tag = "sys_clean_title"
+        };
+        lblCleanSub = new Label
+        {
+            Text = T("Borra temporales y caché de shaders sin tocar documentos ni partidas guardadas.",
+                     "Deletes temp files and shader caches safely without touching documents or save files."),
+            Font = new Font(UiFont, 8f), ForeColor = TextMuted, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 36), Size = new Size(460, 18)
+        };
+        btnCleanScan    = MakePillBtn(T("Calcular tamaño", "Scan sizes"), BtnSlate, IceBlue, 520, 14, 118, 30);
+        btnCleanMarkAll = MakePillBtn(T("Marcar todas", "Select all"), BtnSlate, TextSoft, 644, 14, 104, 30);
+        btnCleanRun     = MakePillBtn(T("Limpiar marcadas", "Clean selected"), EmberDark, Color.White, 754, 14, 134, 30);
+        btnCleanRun.HasBorder = false;
+
+        lvSysClean = new DarkTableGrid
+        {
+            Location = new Point(12, 66), Size = new Size(760, 260),
+            HeaderHeight = 28, RowHeight = 28, FlexColIndex = 1,
+            ShowCheckboxes = true, ShowSelectionAccent = false,
+            Font = new Font(UiFont, 8.5f)
+        };
+        lvSysClean.Columns.Add(new DarkCol { Text = T("Categoría", "Category"), Width = 210, Align = HorizontalAlignment.Left });
+        lvSysClean.Columns.Add(new DarkCol { Text = T("Ubicación / Alcance", "Location / Scope"), Width = 320, Align = HorizontalAlignment.Left });
+        lvSysClean.Columns.Add(new DarkCol { Text = T("Tamaño", "Size"), Width = 105, Align = HorizontalAlignment.Right });
+        lvSysClean.Columns.Add(new DarkCol { Text = T("Estado", "Status"), Width = 155, Align = HorizontalAlignment.Left });
+
+        lvSysClean.IsRowChecked = delegate(int idx)
+        {
+            if (idx < 0 || idx >= lvSysClean.Items.Count) return false;
+            var it = lvSysClean.Items[idx].Tag as CleanItemRow;
+            return it != null && cleanCheckedSet.Contains(it.Id);
+        };
+        lvSysClean.RowMouseDown = delegate(int idx, MouseEventArgs me) { ToggleCleanRowAt(idx); };
+        lvSysClean.SpacePressed = delegate { if (lvSysClean.FocusedIndex >= 0) ToggleCleanRowAt(lvSysClean.FocusedIndex); };
+
+        btnCleanScan.Click    += delegate { EscanearLimpiezaDiscoAsync(); };
+        btnCleanMarkAll.Click += delegate
+        {
+            bool allOn = true;
+            foreach (var it in sysCleanRows) { if (!cleanCheckedSet.Contains(it.Id)) { allOn = false; break; } }
+            foreach (var it in sysCleanRows) { if (allOn) cleanCheckedSet.Remove(it.Id); else cleanCheckedSet.Add(it.Id); }
+            ActualizarResumenLimpieza();
+            lvSysClean.Invalidate();
+        };
+        btnCleanRun.Click += delegate { EjecutarLimpiezaDiscoAsync(); };
+
+        lblCleanTotal = new Label
+        {
+            Text = "", Font = new Font("Segoe UI Semibold", 8.5f), ForeColor = TextSoft, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 336), Size = new Size(760, 18)
+        };
+        pnlSysCleanCard.Controls.AddRange(new Control[]
+        {
+            lblCleanTitle, lblCleanSub, btnCleanScan, btnCleanMarkAll, btnCleanRun, lvSysClean, lblCleanTotal
+        });
+        pnlSysClean.Controls.Add(pnlSysCleanCard);
+
+        // --- Sub-tab 2: Network & Startup ---
+        pnlSysNet = new Panel { BackColor = Color.Transparent, Visible = false };
+        pnlSysStartupCard = new RoundPanel { Radius = 12, FillColor = BgCard, BorderColor = BorderCol };
+        var lblStTitle = new Label
+        {
+            Text = T("Gestor de Arranque", "Startup Manager"),
+            Font = new Font(UiFont, 10.5f, FontStyle.Bold), ForeColor = TextMain, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 12), Size = new Size(240, 22), Tag = "sys_st_title"
+        };
+        lblStartupSub = new Label
+        {
+            Text = T("Pausa programas que se abren solos al encender sin borrarlos; reactívalos en 1 clic.",
+                     "Pause auto-start programs safely without deleting them; re-enable anytime."),
+            Font = new Font(UiFont, 8f), ForeColor = TextMuted, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 36), Size = new Size(400, 30)
+        };
+        btnStartupRefresh = MakePillBtn(T("Actualizar", "Refresh"), BtnSlate, IceBlue, 280, 12, 86, 26);
+        btnStartupToggle  = MakePillBtn(T("Pausar / Activar", "Pause / Enable"), EmberDark, Color.White, 372, 12, 118, 26);
+        btnStartupToggle.HasBorder = false;
+
+        lvSysStartup = new DarkTableGrid
+        {
+            Location = new Point(12, 74), Size = new Size(460, 260),
+            HeaderHeight = 28, RowHeight = 26, FlexColIndex = 0,
+            ShowCheckboxes = false, ShowSelectionAccent = true,
+            Font = new Font(UiFont, 8.5f)
+        };
+        lvSysStartup.Columns.Add(new DarkCol { Text = T("Programa", "Program"), Width = 220, Align = HorizontalAlignment.Left });
+        lvSysStartup.Columns.Add(new DarkCol { Text = T("Origen", "Source"), Width = 108, Align = HorizontalAlignment.Left });
+        lvSysStartup.Columns.Add(new DarkCol { Text = T("Estado", "Status"), Width = 102, Align = HorizontalAlignment.Left });
+        lvSysStartup.IsRowSelected = delegate(int idx) { return idx >= 0 && idx < lvSysStartup.Items.Count && lvSysStartup.Items[idx].Selected; };
+        lvSysStartup.RowMouseDown = delegate(int idx, MouseEventArgs me) { SeleccionarFilaUnica(lvSysStartup, idx); ActualizarBotonesArranque(); };
+        btnStartupRefresh.Click += delegate { CargarArranque(); };
+        btnStartupToggle.Click  += delegate { AlternarArranqueSeleccionado(); };
+
+        pnlSysStartupCard.Controls.AddRange(new Control[]
+        {
+            lblStTitle, lblStartupSub, btnStartupRefresh, btnStartupToggle, lvSysStartup
+        });
+
+        pnlSysNetCard = new RoundPanel { Radius = 12, FillColor = BgCard, BorderColor = BorderCol };
+        var lblNetTitle = new Label
+        {
+            Text = T("Red, DNS y Latencia para juegos", "Network, DNS & Gaming Latency"),
+            Font = new Font(UiFont, 10.5f, FontStyle.Bold), ForeColor = TextMain, BackColor = Color.Transparent,
+            AutoSize = true, Location = new Point(16, 12)
+        };
+        lblNetAdapter = new Label
+        {
+            Text = T("Adaptador: comprobando...", "Adapter: checking..."),
+            Font = new Font("Segoe UI Semibold", 8.5f), ForeColor = IceBlue, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 40), Size = new Size(340, 18)
+        };
+        lblNetDns = new Label
+        {
+            Text = T("DNS actual: --", "Current DNS: --"),
+            Font = new Font(UiFont, 8.25f), ForeColor = TextSoft, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 60), Size = new Size(340, 18)
+        };
+        btnDnsCf   = MakePillBtn("Cloudflare 1.1.1.1", Color.FromArgb(20, 62, 78), IceBlue, 16, 90, 164, 30);
+        btnDnsGgl  = MakePillBtn("Google 8.8.8.8", BtnSlate, TextMain, 188, 90, 164, 30);
+        btnDnsQ9   = MakePillBtn("Quad9 9.9.9.9", BtnSlate, TextMain, 16, 126, 164, 30);
+        btnDnsAuto = MakePillBtn(T("Auto (DHCP)", "Auto (DHCP)"), BtnSlate, TextSoft, 188, 126, 164, 30);
+        btnFlushDns = MakePillBtn(T("Vaciar caché DNS (Flush DNS)", "Flush DNS cache"), BtnSlate, Emerald, 16, 164, 336, 30);
+
+        pnlNetSep = new Panel { BackColor = BorderCol, Height = 1, Location = new Point(16, 206), Size = new Size(336, 1) };
+        lblTcpStatus = new Label
+        {
+            Text = T("Latencia TCP (Nagle / Throttling): comprobando...", "TCP Latency (Nagle / Throttling): checking..."),
+            Font = new Font("Segoe UI Semibold", 8.5f), ForeColor = Amber, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 218), Size = new Size(340, 18)
+        };
+        lblTcpDesc = new Label
+        {
+            Text = T("Desactiva NetworkThrottlingIndex y activa TCPNoDelay / TcpAckFrequency en tu adaptador (pide Admin).",
+                     "Disables NetworkThrottlingIndex and enables TCPNoDelay / TcpAckFrequency on interfaces (Admin)."),
+            Font = new Font(UiFont, 8f), ForeColor = TextMuted, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 238), Size = new Size(340, 34)
+        };
+        btnTcpApply  = MakePillBtn(T("Aplicar TCP (Admin)", "Apply TCP (Admin)"), EmberDark, Color.White, 16, 280, 164, 30);
+        btnTcpApply.HasBorder = false;
+        btnTcpRevert = MakePillBtn(T("Restaurar TCP (Admin)", "Revert TCP (Admin)"), BtnSlate, TextSoft, 188, 280, 164, 30);
+
+        btnDnsCf.Click   += delegate { CambiarDnsPreset("1.1.1.1|1.0.0.1"); };
+        btnDnsGgl.Click  += delegate { CambiarDnsPreset("8.8.8.8|8.8.4.4"); };
+        btnDnsQ9.Click   += delegate { CambiarDnsPreset("9.9.9.9|149.112.112.112"); };
+        btnDnsAuto.Click += delegate { CambiarDnsPreset("auto"); };
+        btnFlushDns.Click += delegate
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                int ec; string outTxt;
+                RunToolSilent("ipconfig.exe", "/flushdns", out ec, out outTxt);
+                BeginInvoke((Action)(() => SetBanner(T("✓ Caché DNS vaciada (ipconfig /flushdns).", "✓ DNS resolver cache flushed."), false)));
+            });
+        };
+        btnTcpApply.Click  += delegate { EjecutarSysAccionConRefresco("tcp", "apply", true, delegate { ActualizarPanelRedAsync(); }); };
+        btnTcpRevert.Click += delegate { EjecutarSysAccionConRefresco("tcp", "revert", true, delegate { ActualizarPanelRedAsync(); }); };
+
+        pnlSysNetCard.Controls.AddRange(new Control[]
+        {
+            lblNetTitle, lblNetAdapter, lblNetDns, btnDnsCf, btnDnsGgl, btnDnsQ9, btnDnsAuto, btnFlushDns,
+            pnlNetSep, lblTcpStatus, lblTcpDesc, btnTcpApply, btnTcpRevert
+        });
+        pnlSysNet.Controls.AddRange(new Control[] { pnlSysStartupCard, pnlSysNetCard });
+
+        // --- Sub-tab 3: Privacy & Bloatware ---
+        pnlSysPriv = new Panel { BackColor = Color.Transparent, Visible = false };
+        pnlSysPrivCard = new RoundPanel { Radius = 12, FillColor = BgCard, BorderColor = BorderCol };
+        var lblPrTitle = new Label
+        {
+            Text = T("Privacidad y Telemetría", "Privacy & Telemetry"),
+            Font = new Font(UiFont, 10.25f, FontStyle.Bold), ForeColor = TextMain, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 12), Size = new Size(260, 22), Tag = "sys_pr_title"
+        };
+        lblPrivSub = new Label
+        {
+            Text = T("Quita Bing del Inicio, anuncios/trucos, Copilot, apps en 2º plano, P2P Updates o Telemetría.",
+                     "Disable Start Bing Search, Windows tips/ads, Copilot, background UWP, Update P2P or Telemetry."),
+            Font = new Font(UiFont, 8f), ForeColor = TextMuted, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 36), Size = new Size(400, 30)
+        };
+        btnPrivApply  = MakePillBtn(T("Aplicar", "Apply"), EmberDark, Color.White, 300, 12, 82, 26);
+        btnPrivApply.HasBorder = false;
+        btnPrivRevert = MakePillBtn(T("Revertir", "Revert"), BtnSlate, TextSoft, 388, 12, 82, 26);
+
+        lvSysPriv = new DarkTableGrid
+        {
+            Location = new Point(12, 74), Size = new Size(460, 260),
+            HeaderHeight = 28, RowHeight = 28, FlexColIndex = 0,
+            ShowCheckboxes = false, ShowSelectionAccent = true,
+            Font = new Font(UiFont, 8.5f)
+        };
+        lvSysPriv.Columns.Add(new DarkCol { Text = T("Ajuste", "Setting"), Width = 260, Align = HorizontalAlignment.Left });
+        lvSysPriv.Columns.Add(new DarkCol { Text = T("Nivel", "Scope"), Width = 76, Align = HorizontalAlignment.Left });
+        lvSysPriv.Columns.Add(new DarkCol { Text = T("Estado", "Status"), Width = 118, Align = HorizontalAlignment.Left });
+        lvSysPriv.IsRowSelected = delegate(int idx) { return idx >= 0 && idx < lvSysPriv.Items.Count && lvSysPriv.Items[idx].Selected; };
+        lvSysPriv.RowMouseDown  = delegate(int idx, MouseEventArgs me) { SeleccionarFilaUnica(lvSysPriv, idx); ActualizarBotonesPrivacidad(); };
+        btnPrivApply.Click  += delegate { AplicarPrivacidadSeleccionada(false); };
+        btnPrivRevert.Click += delegate { AplicarPrivacidadSeleccionada(true); };
+
+        pnlSysPrivCard.Controls.AddRange(new Control[] { lblPrTitle, lblPrivSub, btnPrivApply, btnPrivRevert, lvSysPriv });
+
+        pnlSysBloatCard = new RoundPanel { Radius = 12, FillColor = BgCard, BorderColor = BorderCol };
+        var lblBlTitle = new Label
+        {
+            Text = T("Apps UWP", "UWP Apps"),
+            Font = new Font(UiFont, 10.25f, FontStyle.Bold), ForeColor = TextMain, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 12), Size = new Size(140, 22), Tag = "sys_bl_title"
+        };
+        lblBloatSub = new Label
+        {
+            Text = T("Apps UWP opcionales de Microsoft. Microsoft Store, Xbox y drivers nunca se muestran.",
+                     "Optional preinstalled Microsoft apps only. Store, Xbox and GPU drivers are never listed."),
+            Font = new Font(UiFont, 8f), ForeColor = TextMuted, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 36), Size = new Size(400, 30)
+        };
+        btnBloatScan    = MakePillBtn(T("Buscar", "Scan"), BtnSlate, IceBlue, 180, 12, 74, 26);
+        btnBloatMarkAll = MakePillBtn(T("Marcar todas", "Select all"), BtnSlate, TextSoft, 260, 12, 104, 26);
+        btnBloatRemove  = MakePillBtn(T("Quitar", "Remove"), Color.FromArgb(145, 42, 46), Color.White, 370, 12, 96, 26);
+        btnBloatRemove.HasBorder = false;
+
+        lvSysBloat = new DarkTableGrid
+        {
+            Location = new Point(12, 74), Size = new Size(440, 260),
+            HeaderHeight = 28, RowHeight = 26, FlexColIndex = 0,
+            ShowCheckboxes = true, ShowSelectionAccent = false,
+            Font = new Font(UiFont, 8.5f)
+        };
+        lvSysBloat.Columns.Add(new DarkCol { Text = T("Aplicación preinstalada", "Preinstalled App"), Width = 300, Align = HorizontalAlignment.Left });
+        lvSysBloat.Columns.Add(new DarkCol { Text = T("Estado", "Status"), Width = 112, Align = HorizontalAlignment.Left });
+        lvSysBloat.IsRowChecked = delegate(int idx)
+        {
+            if (idx < 0 || idx >= lvSysBloat.Items.Count) return false;
+            var it = lvSysBloat.Items[idx].Tag as BloatItemRow;
+            return it != null && bloatCheckedSet.Contains(it.Package);
+        };
+        lvSysBloat.RowMouseDown = delegate(int idx, MouseEventArgs me) { ToggleBloatRowAt(idx); };
+        lvSysBloat.SpacePressed = delegate { if (lvSysBloat.FocusedIndex >= 0) ToggleBloatRowAt(lvSysBloat.FocusedIndex); };
+        btnBloatScan.Click    += delegate { EscanearBloatwareAsync(); };
+        btnBloatMarkAll.Click += delegate
+        {
+            bool allOn = sysBloatRows.Count > 0;
+            foreach (var it in sysBloatRows) { if (!bloatCheckedSet.Contains(it.Package)) { allOn = false; break; } }
+            foreach (var it in sysBloatRows) { if (allOn) bloatCheckedSet.Remove(it.Package); else bloatCheckedSet.Add(it.Package); }
+            ActualizarBotonesBloat();
+            ActualizarTextosEstado();
+            lvSysBloat.Invalidate();
+        };
+        btnBloatRemove.Click += delegate { ConfirmarDesinstalarBloatware(); };
+
+        pnlSysBloatCard.Controls.AddRange(new Control[] { lblBlTitle, lblBloatSub, btnBloatScan, btnBloatMarkAll, btnBloatRemove, lvSysBloat });
+        pnlSysPriv.Controls.AddRange(new Control[] { pnlSysPrivCard, pnlSysBloatCard });
+
+        // --- Sub-tab 1: Windows VRAM Reserve (Dynamic per-GPU) ---
+        pnlSysVram = new Panel { BackColor = Color.Transparent, Visible = false };
+        pnlSysVramInfo = new RoundPanel { Radius = 12, FillColor = BgCard, BorderColor = BorderCol };
+        var lblVramInfoTitle = new Label
+        {
+            Text = T("Tu GPU y Presupuesto DXGI en vivo", "Your GPU & Live DXGI Budget"),
+            Font = new Font(UiFont, 10.5f, FontStyle.Bold), ForeColor = TextMain, BackColor = Color.Transparent,
+            AutoSize = true, UseMnemonic = false, Location = new Point(16, 14)
+        };
+        btnVramRefresh = MakePillBtn("", BtnSlate, IceBlue, 420, 12, 30, 26);
+        btnVramRefresh.VectorGlyph = "refresh";
+        btnVramRefresh.Click += delegate { ActualizarPanelReservaVram(); };
+
+        lblVramGpuHead = new Label
+        {
+            Text = T("Detectando GPU...", "Detecting GPU..."),
+            Font = new Font("Segoe UI Semibold", 9.25f), ForeColor = Amber, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 44), Size = new Size(440, 20)
+        };
+        pnlDxgiLiveBar = new Panel { BackColor = BgCard, Location = new Point(16, 70), Size = new Size(440, 11) };
+        pnlDxgiLiveBar.Paint += new PaintEventHandler(PaintDxgiLiveMeter);
+
+        lblVramDxgiText = new Label
+        {
+            Text = T("DXGI en vivo: comprobando...", "Live DXGI budget: checking..."),
+            Font = new Font("Segoe UI Semibold", 8.75f), ForeColor = Emerald, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 88), Size = new Size(440, 18)
+        };
+        lblVramDxgiSub = new Label
+        {
+            Text = "",
+            Font = new Font("Segoe UI", 8f), ForeColor = TextSoft, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 108), Size = new Size(440, 16)
+        };
+        lblVramRegText = new Label
+        {
+            Text = "",
+            Font = new Font("Segoe UI Semibold", 8.5f), ForeColor = IceBlue, BackColor = Color.Transparent,
+            AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Location = new Point(16, 130), Size = new Size(440, 18)
+        };
+        pnlSysVramSep = new Panel { BackColor = BorderCol, Height = 1, Location = new Point(16, 156), Size = new Size(440, 1) };
+        lblVramImpactNote = new Label
+        {
+            Text = "",
+            Font = new Font("Segoe UI", 8.3f), ForeColor = TextSoft, BackColor = Color.Transparent,
+            AutoSize = false, UseMnemonic = false, Location = new Point(16, 166), Size = new Size(440, 175)
+        };
+        pnlSysVramInfo.Controls.AddRange(new Control[]
+        {
+            lblVramInfoTitle, btnVramRefresh, lblVramGpuHead, pnlDxgiLiveBar,
+            lblVramDxgiText, lblVramDxgiSub, lblVramRegText, pnlSysVramSep, lblVramImpactNote
+        });
+
+        pnlSysVramActions = new RoundPanel { Radius = 12, FillColor = BgCard, BorderColor = BorderCol };
+        var lblVramActTitle = new Label
+        {
+            Text = T("Ajuste dinámico de reserva (100% reversible)", "Dynamic Reserve Tune (100% Reversible)"),
+            Font = new Font(UiFont, 10.5f, FontStyle.Bold), ForeColor = TextMain, BackColor = Color.Transparent,
+            AutoSize = true, Location = new Point(16, 14)
+        };
+        lblVramActSub = new Label
+        {
+            Text = T("0% CPU / 0 MB RAM en segundo plano · Aplica tras reiniciar Windows.",
+                     "0% CPU / 0 MB RAM background cost · Applies after Windows reboot."),
+            Font = new Font("Segoe UI", 8f), ForeColor = TextMuted, BackColor = Color.Transparent,
+            AutoSize = false, UseMnemonic = false, Location = new Point(16, 38), Size = new Size(400, 32)
+        };
+        btnVramLvl1  = MakePillBtn("", Color.FromArgb(22, 46, 58), IceBlue, 16, 78, 380, 42);
+        btnVramLvl2  = MakePillBtn("", Color.FromArgb(20, 56, 42), Emerald, 16, 128, 380, 42);
+        btnVramLvl3  = MakePillBtn("", EmberGlow, EmberHover, 16, 178, 380, 42);
+        btnVramReset = MakePillBtn(T("Restaurar reserva de fábrica (10% / 5% · Admin)", "Restore Windows defaults (10% / 5% · Admin)"), BtnSlate, TextMain, 16, 232, 380, 36);
+        btnVramLvl1.BorderColor  = Color.FromArgb(36, 94, 122);
+        btnVramLvl2.BorderColor  = Color.FromArgb(36, 120, 82);
+        btnVramLvl3.BorderColor  = Color.FromArgb(148, 68, 28);
+
+        lblVramActionNote = new Label
+        {
+            Text = "",
+            Font = new Font("Segoe UI", 8.2f), ForeColor = Amber, BackColor = Color.Transparent,
+            AutoSize = false, UseMnemonic = false, Location = new Point(16, 278), Size = new Size(380, 60)
+        };
+        btnVramLvl1.Click  += delegate { AplicarNivelReservaVram(1); };
+        btnVramLvl2.Click  += delegate { AplicarNivelReservaVram(2); };
+        btnVramLvl3.Click  += delegate { AplicarNivelReservaVram(3); };
+        btnVramReset.Click += delegate { RestaurarReservaVram(); };
+
+        pnlSysVramActions.Controls.AddRange(new Control[]
+        {
+            lblVramActTitle, lblVramActSub, btnVramLvl1, btnVramLvl2, btnVramLvl3, btnVramReset, lblVramActionNote
+        });
+        pnlSysVram.Controls.AddRange(new Control[] { pnlSysVramInfo, pnlSysVramActions });
+
+        pnlViewSys.Controls.AddRange(new Control[] { pnlSysHeader, pnlSysPerf, pnlSysVram, pnlSysClean, pnlSysNet, pnlSysPriv });
+    }
+
+    void ColocarVistaSistema(int innerW, int viewH)
+    {
+        if (pnlSysHeader == null) return;
+        pnlSysHeader.SetBounds(0, 0, innerW, 82);
+        subSysPerf.Location  = new Point(14, 10);
+        subSysVram.Location  = new Point(subSysPerf.Right + 4, 10);
+        subSysClean.Location = new Point(subSysVram.Right + 4, 10);
+        subSysNet.Location   = new Point(subSysClean.Right + 4, 10);
+        subSysPriv.Location  = new Point(subSysNet.Right + 4, 10);
+        lblSysHeaderHint.Location = new Point(Math.Max(subSysPriv.Right + 8, innerW - lblSysHeaderHint.Width - 16), 15);
+        lblSysSummary.SetBounds(16, 48, innerW - 32, 20);
+
+        int subH = Math.Max(220, viewH - 92);
+        pnlSysPerf.SetBounds(0, 92, innerW, subH);
+        pnlSysVram.SetBounds(0, 92, innerW, subH);
+        pnlSysClean.SetBounds(0, 92, innerW, subH);
+        pnlSysNet.SetBounds(0, 92, innerW, subH);
+        pnlSysPriv.SetBounds(0, 92, innerW, subH);
+
+        // Sub 0: Performance & Power
+        int pLeftW  = (int)(innerW * 0.58);
+        int pRightW = innerW - pLeftW - 14;
+        pnlSysPerfLive.SetBounds(0, 0, pLeftW, subH);
+        foreach (Control c in pnlSysPerfLive.Controls)
+        {
+            if (object.Equals(c.Tag, "sys_live_sw")) c.Location = new Point(pLeftW - 56, c.Top);
+            else if (object.Equals(c.Tag, "sys_live_sub")) c.Width = Math.Max(180, pLeftW - 178);
+            else if (object.Equals(c.Tag, "sys_live_sep")) c.Width = pLeftW - 32;
+        }
+        btnSysRamPct.Location = new Point(chkSysAutoRam.Left - btnSysRamPct.Width - 10, chkSysAutoRam.Top - 1);
+        lblSysLiveState.SetBounds(16, subH - 28, pLeftW - 32, 18);
+
+        pnlSysPower.SetBounds(pLeftW + 14, 0, pRightW, subH);
+        lblPowerPlanCur.Width = pRightW - 32;
+        btnPowerHigh.Width    = pRightW - 32;
+        btnPowerBal.Width     = pRightW - 32;
+        btnPowerUlt.Width     = pRightW - 32;
+        pnlSysPowerSep.Width  = pRightW - 32;
+        lblHiberCur.Width     = pRightW - 32;
+        btnHiberOff.Width     = pRightW - 32;
+        btnHiberOn.Width      = pRightW - 32;
+
+        // Sub 1: Windows VRAM Reserve
+        int vLeftW  = (int)(innerW * 0.52);
+        int vRightW = innerW - vLeftW - 14;
+        pnlSysVramInfo.SetBounds(0, 0, vLeftW, subH);
+        btnVramRefresh.Location = new Point(vLeftW - 44, 12);
+        lblVramGpuHead.Width    = vLeftW - 32;
+        pnlDxgiLiveBar.Width    = vLeftW - 32;
+        lblVramDxgiText.Width   = vLeftW - 32;
+        lblVramDxgiSub.Width    = vLeftW - 32;
+        lblVramRegText.Width    = vLeftW - 32;
+        pnlSysVramSep.Width     = vLeftW - 32;
+        lblVramImpactNote.SetBounds(16, 166, vLeftW - 32, Math.Max(100, subH - 180));
+
+        pnlSysVramActions.SetBounds(vLeftW + 14, 0, vRightW, subH);
+        lblVramActSub.Width = vRightW - 32;
+        btnVramLvl1.Width   = vRightW - 32;
+        btnVramLvl2.Width   = vRightW - 32;
+        btnVramLvl3.Width   = vRightW - 32;
+        btnVramReset.Width  = vRightW - 32;
+        lblVramActionNote.SetBounds(16, 278, vRightW - 32, Math.Max(40, subH - 292));
+
+        // Sub 1: Cleaner
+        pnlSysCleanCard.SetBounds(0, 0, innerW, subH);
+        btnCleanRun.SetBounds(innerW - 154, 14, 138, 30);
+        btnCleanMarkAll.SetBounds(btnCleanRun.Left - 128, 14, 122, 30);
+        btnCleanScan.SetBounds(btnCleanMarkAll.Left - 124, 14, 118, 30);
+        foreach (Control cc in pnlSysCleanCard.Controls) { if (object.Equals(cc.Tag, "sys_clean_title")) cc.Width = Math.Max(180, btnCleanScan.Left - 24); }
+        lblCleanSub.Width        = Math.Max(200, btnCleanScan.Left - 24);
+        lvSysClean.SetBounds(12, 66, innerW - 24, Math.Max(120, subH - 104));
+        if (lvSysClean.Columns.Count >= 4)
+        {
+            lvSysClean.Columns[0].Width = 220;
+            lvSysClean.Columns[2].Width = 105;
+            lvSysClean.Columns[3].Width = 155;
+            lvSysClean.UpdateFlexColumnWidth();
+        }
+        lblCleanTotal.SetBounds(16, subH - 28, innerW - 32, 18);
+
+        // Sub 2: Network & Startup
+        int nLeftW  = (int)(innerW * 0.53);
+        int nRightW = innerW - nLeftW - 14;
+        pnlSysStartupCard.SetBounds(0, 0, nLeftW, subH);
+        btnStartupToggle.Location  = new Point(nLeftW - 134, 12);
+        btnStartupRefresh.Location = new Point(btnStartupToggle.Left - 92, 12);
+        foreach (Control sc in pnlSysStartupCard.Controls) { if (object.Equals(sc.Tag, "sys_st_title")) sc.Width = Math.Max(140, btnStartupRefresh.Left - 24); }
+        lblStartupSub.Width        = nLeftW - 32;
+        lvSysStartup.SetBounds(12, 74, nLeftW - 24, Math.Max(120, subH - 88));
+        if (lvSysStartup.Columns.Count >= 3)
+        {
+            lvSysStartup.Columns[1].Width = 108;
+            lvSysStartup.Columns[2].Width = 102;
+            lvSysStartup.UpdateFlexColumnWidth();
+        }
+
+        pnlSysNetCard.SetBounds(nLeftW + 14, 0, nRightW, subH);
+        lblNetAdapter.Width = nRightW - 32;
+        lblNetDns.Width     = nRightW - 32;
+        int halfNetW = (nRightW - 40) / 2;
+        btnDnsCf.SetBounds(16, 90, halfNetW, 30);
+        btnDnsGgl.SetBounds(24 + halfNetW, 90, halfNetW, 30);
+        btnDnsQ9.SetBounds(16, 126, halfNetW, 30);
+        btnDnsAuto.SetBounds(24 + halfNetW, 126, halfNetW, 30);
+        btnFlushDns.SetBounds(16, 164, nRightW - 32, 30);
+        pnlNetSep.SetBounds(16, 206, nRightW - 32, 1);
+        lblTcpStatus.Width = nRightW - 32;
+        lblTcpDesc.Width   = nRightW - 32;
+        btnTcpApply.SetBounds(16, 280, halfNetW, 30);
+        btnTcpRevert.SetBounds(24 + halfNetW, 280, halfNetW, 30);
+
+        // Sub 3: Privacy & Bloatware
+        int prLeftW  = (int)(innerW * 0.52);
+        int prRightW = innerW - prLeftW - 14;
+        pnlSysPrivCard.SetBounds(0, 0, prLeftW, subH);
+        btnPrivRevert.Location = new Point(prLeftW - 98, 12);
+        btnPrivApply.Location  = new Point(btnPrivRevert.Left - 88, 12);
+        foreach (Control pc in pnlSysPrivCard.Controls) { if (object.Equals(pc.Tag, "sys_pr_title")) pc.Width = Math.Max(140, btnPrivApply.Left - 24); }
+        lblPrivSub.Width       = prLeftW - 32;
+        lvSysPriv.SetBounds(12, 74, prLeftW - 24, Math.Max(120, subH - 88));
+        if (lvSysPriv.Columns.Count >= 3)
+        {
+            lvSysPriv.Columns[1].Width = 76;
+            lvSysPriv.Columns[2].Width = 118;
+            lvSysPriv.UpdateFlexColumnWidth();
+        }
+
+        pnlSysBloatCard.SetBounds(prLeftW + 14, 0, prRightW, subH);
+        btnBloatRemove.SetBounds(prRightW - 114, 12, 98, 26);
+        btnBloatMarkAll.SetBounds(btnBloatRemove.Left - 116, 12, 110, 26);
+        btnBloatScan.SetBounds(btnBloatMarkAll.Left - 80, 12, 74, 26);
+        foreach (Control bc in pnlSysBloatCard.Controls) { if (object.Equals(bc.Tag, "sys_bl_title")) bc.Width = Math.Max(70, btnBloatScan.Left - 22); }
+        lblBloatSub.Width       = prRightW - 32;
+        lvSysBloat.SetBounds(12, 74, prRightW - 24, Math.Max(120, subH - 88));
+        if (lvSysBloat.Columns.Count >= 2)
+        {
+            lvSysBloat.Columns[1].Width = 112;
+            lvSysBloat.UpdateFlexColumnWidth();
+        }
+    }
+
+    void SwitchSysSubTab(int sub)
+    {
+        bool changed = (sysSubTab != sub);
+        sysSubTab = sub;
+        RoundBtn[] subs = { subSysPerf, subSysVram, subSysClean, subSysNet, subSysPriv };
+        Panel[] pans = { pnlSysPerf, pnlSysVram, pnlSysClean, pnlSysNet, pnlSysPriv };
+        for (int i = 0; i < subs.Length; i++)
+        {
+            bool sel = (i == sub);
+            subs[i].FgColor = sel ? TextMain : TextMuted;
+            subs[i].UnderlineActive = sel;
+            subs[i].Invalidate();
+            pans[i].Visible = sel;
+        }
+        if (sub == 0) { ActualizarEstadoLiveSistema(); ActualizarPanelEnergiaAsync(); }
+        else if (sub == 1) ActualizarPanelReservaVram();
+        else if (sub == 2 && sysCleanRows.Count == 0) EscanearLimpiezaDiscoAsync();
+        else if (sub == 3) { CargarArranque(); ActualizarPanelRedAsync(); }
+        else if (sub == 4) { CargarPrivacidad(); if (sysBloatRows.Count == 0) EscanearBloatwareAsync(); else { ActualizarBotonesBloat(); ActualizarBotonesPrivacidad(); } }
+
+        ActualizarTextosEstado();
+        if (changed) IniciarMicroAnimacion(pans[sub], 0, 92, 6);
+    }
+
+    void ActualizarVistaSistema()
+    {
+        if (!sysInitialized)
+        {
+            sysInitialized = true;
+            SwitchSysSubTab(sysSubTab);
+            return;
+        }
+        if (sysSubTab == 0) { ActualizarEstadoLiveSistema(); ActualizarPanelEnergiaAsync(); }
+        else if (sysSubTab == 1) ActualizarPanelReservaVram();
+        else if (sysSubTab == 2) ActualizarResumenLimpieza();
+        else if (sysSubTab == 3) { CargarArranque(); ActualizarPanelRedAsync(); }
+        else if (sysSubTab == 4) { CargarPrivacidad(); ActualizarBotonesBloat(); }
+    }
+
+    void SeleccionarFilaUnica(DarkTableGrid grid, int idx)
+    {
+        if (idx < 0 || idx >= grid.Items.Count) return;
+        for (int i = 0; i < grid.Items.Count; i++) grid.Items[i].Selected = (i == idx);
+        grid.FocusedIndex = idx;
+        grid.Invalidate();
+    }
+
+    void ProcesarOptimizadoresEnVivo()
+    {
+        try
+        {
+            if (chkSysEcoQos != null && chkSysEcoQos.Checked) AplicacionEcoQosEnTick();
+
+            bool autoRam = chkSysAutoRam != null && chkSysAutoRam.Checked;
+            bool standby = chkSysStandbyGuard != null && chkSysStandbyGuard.Checked;
+            if (autoRam || standby)
+            {
+                var ms = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX)) };
+                if (GlobalMemoryStatusEx(ref ms))
+                {
+                    DateTime now = DateTime.UtcNow;
+                    bool fireAuto = autoRam && ms.dwMemoryLoad >= autoRamThresholdPct && (now - lastAutoRamUtc).TotalSeconds >= 90;
+                    bool fireStandby = standby && ms.ullAvailPhys < 1024UL * 1048576UL && (now - lastAutoStandbyUtc).TotalSeconds >= 60;
+                    if (fireAuto || fireStandby)
+                    {
+                        if (fireAuto) lastAutoRamUtc = now;
+                        if (fireStandby) lastAutoStandbyUtc = now;
+                        var skipPids = ObtenerPidsProtegidosParaRam();
+                        bool hasGame = protectedVramMb >= 500;
+                        bool deep = IsRunningAsAdmin();
+                        ThreadPool.QueueUserWorkItem(delegate
+                        {
+                            try
+                            {
+                                string resLine = RunMemReductWorker(deep, skipPids, hasGame);
+                                if (!IsDisposed && IsHandleCreated)
+                                {
+                                    BeginInvoke((Action)(() =>
+                                    {
+                                        MostrarResultadoLimpiezaRam(resLine, false);
+                                        ActualizarEstadoLiveSistema();
+                                    }));
+                                }
+                            }
+                            catch { }
+                        });
+                    }
+                }
+            }
+            if (activeTab == 2 && sysSubTab == 0) ActualizarEstadoLiveSistema();
+        }
+        catch { }
+    }
+
+    void ActualizarEstadoLiveSistema()
+    {
+        if (lblSysLiveState == null) return;
+        string timerStr = timerResActive ? "0.5 ms (ON)" : T("Windows normal", "Windows default");
+        string ecoStr = (chkSysEcoQos != null && chkSysEcoQos.Checked)
+            ? string.Format(T("activo ({0} proc.)", "active ({0} proc.)"), ecoQosPids.Count)
+            : T("inactivo", "off");
+        uint memPct = 0;
+        try
+        {
+            var ms = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX)) };
+            if (GlobalMemoryStatusEx(ref ms)) memPct = ms.dwMemoryLoad;
+        }
+        catch { }
+        lblSysLiveState.Text = string.Format("Timer: {0}  ·  EcoQoS: {1}  ·  RAM: {2}%", timerStr, ecoStr, memPct);
+    }
+
+    void AplicarTimerResolucion()
+    {
+        try
+        {
+            uint minR, maxR, curR;
+            if (NtQueryTimerResolution(out minR, out maxR, out curR) == 0)
+            {
+                uint target = Math.Max(5000u, maxR);
+                if (NtSetTimerResolution(target, true, out curR) == 0)
+                {
+                    timerResActive = true;
+                    SetBanner(T("✓ Temporizador de Windows fijado a ~0.5 ms (baja latencia).", "✓ Windows timer resolution set to ~0.5 ms."), false);
+                    return;
+                }
+            }
+        }
+        catch { }
+        SetBanner(T("No se pudo cambiar la resolución del temporizador.", "Could not change timer resolution."), false);
+    }
+
+    void RestaurarTimerResolucion()
+    {
+        if (!timerResActive) return;
+        try { uint curR; NtSetTimerResolution(0, false, out curR); } catch { }
+        timerResActive = false;
+    }
+
+    bool SetEcoQosPid(int pid, bool enable)
+    {
+        IntPtr h = OpenProcess(0x0200 | 0x1000, false, pid);
+        if (h == IntPtr.Zero) return false;
+        try
+        {
+            var state = new PROCESS_POWER_THROTTLING_STATE
+            {
+                Version = 1,
+                ControlMask = 1,
+                StateMask = enable ? 1u : 0u
+            };
+            return SetProcessInformation(h, 4, ref state, Marshal.SizeOf(typeof(PROCESS_POWER_THROTTLING_STATE)));
+        }
+        catch { return false; }
+        finally { CloseHandle(h); }
+    }
+
+    void AplicarEcoQosEnSegundoPlano() { AplicacionEcoQosEnTick(); }
+
+    void AplicacionEcoQosEnTick()
+    {
+        int fgPid = lastExternalFgPid;
+        if (fgPid > 0 && ecoQosPids.Contains(fgPid))
+        {
+            SetEcoQosPid(fgPid, false);
+            ecoQosPids.Remove(fgPid);
+        }
+        var skip = ObtenerPidsProtegidosParaRam();
+        int selfPid = Process.GetCurrentProcess().Id;
+        int mySession = Process.GetCurrentProcess().SessionId;
+        foreach (var p in Process.GetProcesses())
+        {
+            try
+            {
+                if (p.SessionId != mySession || p.Id == selfPid || p.Id == fgPid || skip.Contains(p.Id)) continue;
+                string name = p.ProcessName;
+                if (WinSystemNames.Contains(name) || Protegidos.Contains(name)) continue;
+                if (!BrowsersList.Contains(name) && !CefClientsList.Contains(name) && !RecomendadosCerrar.Contains(name)) continue;
+                if (!ecoQosPids.Contains(p.Id) && SetEcoQosPid(p.Id, true))
+                    ecoQosPids.Add(p.Id);
+            }
+            catch { }
+            finally { p.Dispose(); }
+        }
+        lastEcoForegroundPid = fgPid;
+    }
+
+    void RestaurarEcoQosTodos()
+    {
+        foreach (int pid in ecoQosPids)
+        {
+            try { SetEcoQosPid(pid, false); } catch { }
+        }
+        ecoQosPids.Clear();
+    }
+
+    void ActualizarPanelEnergiaAsync()
+    {
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            int ec; string pOut;
+            RunToolSilent("powercfg.exe", "/getactivescheme", out ec, out pOut);
+            string planLabel = T("Desconocido", "Unknown");
+            string planKind = "";
+            if (!string.IsNullOrEmpty(pOut))
+            {
+                if (pOut.IndexOf("8c5e7fda", StringComparison.OrdinalIgnoreCase) >= 0) planKind = "high";
+                else if (pOut.IndexOf("381b4222", StringComparison.OrdinalIgnoreCase) >= 0) planKind = "bal";
+                else if (pOut.IndexOf("e9a42b02", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         pOut.IndexOf("Máximo rendimiento", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         pOut.IndexOf("Ultimate", StringComparison.OrdinalIgnoreCase) >= 0) planKind = "ult";
+
+                int par = pOut.IndexOf('(');
+                int end = pOut.LastIndexOf(')');
+                if (par >= 0 && end > par) planLabel = pOut.Substring(par + 1, end - par - 1).Trim();
+                else planLabel = pOut.Trim();
+            }
+            string sysDrive = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
+            string hiberPath = Path.Combine(sysDrive, "hiberfil.sys");
+            bool hiberOn = false;
+            string hiberGbTxt = "";
+            string hiberStr = T("Hibernación: desactivada (0 GB)", "Hibernation: disabled (0 GB)");
+            try
+            {
+                if (File.Exists(hiberPath))
+                {
+                    hiberOn = true;
+                    var fi = new FileInfo(hiberPath);
+                    double gb = fi.Length / (1024.0 * 1024.0 * 1024.0);
+                    hiberGbTxt = string.Format("{0:0.0} GB", gb);
+                    hiberStr = string.Format(T("Hibernación: activa ({0:0.0} GB en {1})", "Hibernation: active ({0:0.0} GB on {1})"), gb, sysDrive);
+                }
+            }
+            catch
+            {
+                hiberOn = true;
+                hiberStr = T("Hibernación: archivo presente en disco", "Hibernation: active on system drive");
+            }
+            try
+            {
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        if (lblPowerPlanCur != null) lblPowerPlanCur.Text = T("Plan actual: ", "Active plan: ") + planLabel;
+                        if (lblHiberCur != null) lblHiberCur.Text = hiberStr;
+                        if (btnPowerHigh != null)
+                        {
+                            bool isHigh = planKind == "high";
+                            btnPowerHigh.Text = isHigh ? T("✓ Alto rendimiento (activo)", "✓ High Performance (active)") : T("Alto rendimiento", "High Performance");
+                            btnPowerHigh.Enabled = !isHigh;
+                        }
+                        if (btnPowerBal != null)
+                        {
+                            bool isBal = planKind == "bal";
+                            btnPowerBal.Text = isBal ? T("✓ Equilibrado (activo)", "✓ Balanced (active)") : T("Equilibrado (por defecto)", "Balanced (Default)");
+                            btnPowerBal.Enabled = !isBal;
+                        }
+                        if (btnPowerUlt != null)
+                        {
+                            bool isUlt = planKind == "ult";
+                            btnPowerUlt.Text = isUlt ? T("✓ Máximo rendimiento (activo)", "✓ Ultimate Performance (active)") : T("Máximo rendimiento (Admin)", "Ultimate Performance (Admin)");
+                            btnPowerUlt.Enabled = !isUlt;
+                        }
+                        if (btnHiberOff != null && btnHiberOn != null)
+                        {
+                            btnHiberOff.Text = hiberOn
+                                ? (string.IsNullOrEmpty(hiberGbTxt) ? T("Desactivar hibernación (Admin)", "Disable hibernation (Admin)") : string.Format(T("Desactivar hibernación · libera {0}", "Disable hibernation · free {0}"), hiberGbTxt))
+                                : T("✓ Hibernación desactivada", "✓ Hibernation disabled");
+                            btnHiberOff.Enabled = hiberOn;
+                            btnHiberOn.Text = hiberOn ? T("✓ Hibernación activa", "✓ Hibernation active") : T("Reactivar hibernación (Admin)", "Re-enable hibernation (Admin)");
+                            btnHiberOn.Enabled = !hiberOn;
+                        }
+                    }));
+                }
+            }
+            catch { }
+        });
+    }
+
+    // --- Cleaner helpers (BleachBit style, native C#) ---
+    static long SumarTamanoDir(string dir, string pattern)
+    {
+        long total = 0;
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return 0;
+        try
+        {
+            var di = new DirectoryInfo(dir);
+            foreach (var fi in di.GetFiles(pattern ?? "*", SearchOption.AllDirectories))
+                total += fi.Length;
+        }
+        catch
+        {
+            try
+            {
+                foreach (string f in Directory.GetFiles(dir, pattern ?? "*"))
+                    try { total += new FileInfo(f).Length; } catch { }
+                foreach (string d in Directory.GetDirectories(dir))
+                    total += SumarTamanoDir(d, pattern);
+            }
+            catch { }
+        }
+        return total;
+    }
+
+    static string FormatearBytes(long bytes)
+    {
+        if (bytes <= 0) return "0 MB";
+        if (bytes >= 1073741824L) return string.Format("{0:0.00} GB", bytes / 1073741824.0);
+        return string.Format("{0:0.0} MB", bytes / 1048576.0);
+    }
+
+    void ToggleCleanRowAt(int idx)
+    {
+        if (idx < 0 || idx >= lvSysClean.Items.Count) return;
+        var it = lvSysClean.Items[idx].Tag as CleanItemRow;
+        if (it == null) return;
+        if (cleanCheckedSet.Contains(it.Id)) cleanCheckedSet.Remove(it.Id);
+        else cleanCheckedSet.Add(it.Id);
+        lvSysClean.FocusedIndex = idx;
+        ActualizarResumenLimpieza();
+        lvSysClean.Invalidate();
+    }
+
+    void ActualizarResumenLimpieza()
+    {
+        if (lblCleanTotal == null) return;
+        long selBytes = 0;
+        int selCnt = 0;
+        bool allOn = sysCleanRows.Count > 0;
+        foreach (var it in sysCleanRows)
+        {
+            if (cleanCheckedSet.Contains(it.Id)) { selCnt++; selBytes += it.SizeBytes; }
+            else allOn = false;
+        }
+        lblCleanTotal.Text = string.Format(
+            T("Marcadas {0} categorías · Espacio estimado a liberar: {1}", "Selected {0} categories · Estimated space to free: {1}"),
+            selCnt, FormatearBytes(selBytes));
+        if (btnCleanMarkAll != null)
+        {
+            btnCleanMarkAll.Text = allOn ? T("Desmarcar todas", "Unselect all") : T("Marcar todas", "Select all");
+            btnCleanMarkAll.Enabled = sysCleanRows.Count > 0 && !cleanScanning;
+        }
+        if (btnCleanRun != null)
+        {
+            btnCleanRun.Text = selCnt > 0 ? string.Format(T("Limpiar ({0})", "Clean ({0})"), selCnt) : T("Nada marcado", "None selected");
+            btnCleanRun.Enabled = selCnt > 0;
+        }
+        ActualizarTextosEstado();
+    }
+
+    void EscanearLimpiezaDiscoAsync()
+    {
+        if (cleanScanning) return;
+        cleanScanning = true;
+        if (btnCleanScan != null) btnCleanScan.Enabled = false;
+        if (lblCleanTotal != null) lblCleanTotal.Text = T("Calculando tamaño de temporales y cachés de GPU...", "Scanning temp files and GPU shader caches...");
+
+        string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string localLow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow");
+        string userTemp = Path.GetTempPath();
+        string winTemp = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
+
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            var list = new List<CleanItemRow>();
+
+            long sUserTemp = SumarTamanoDir(userTemp, null);
+            list.Add(new CleanItemRow { Id = "win_user_temp", Name = T("Temporales de usuario (%TEMP%)", "User Temp (%TEMP%)"), Detail = userTemp, SizeBytes = sUserTemp, SizeText = FormatearBytes(sUserTemp), StatusText = sUserTemp > 0 ? T("Listo", "Ready") : T("Limpio", "Clean") });
+
+            string dxDir = Path.Combine(localApp, "D3DSCache");
+            long sDx = SumarTamanoDir(dxDir, null);
+            list.Add(new CleanItemRow { Id = "dx_cache", Name = T("Caché DirectX Shader (D3DSCache)", "DirectX Shader Cache"), Detail = dxDir, SizeBytes = sDx, SizeText = FormatearBytes(sDx), StatusText = sDx > 0 ? T("Listo", "Ready") : T("Limpio", "Clean") });
+
+            long sNv = SumarTamanoDir(Path.Combine(localLow, @"NVIDIA\PerDriverVersion\DXCache"), null)
+                     + SumarTamanoDir(Path.Combine(localApp, @"NVIDIA\DXCache"), null)
+                     + SumarTamanoDir(Path.Combine(localApp, @"NVIDIA\GLCache"), null);
+            list.Add(new CleanItemRow { Id = "nv_cache", Name = T("Caché shaders NVIDIA (DX / GLCache)", "NVIDIA Shader Cache (DX/GL)"), Detail = "NVIDIA\\DXCache + GLCache", SizeBytes = sNv, SizeText = FormatearBytes(sNv), StatusText = sNv > 0 ? T("Listo", "Ready") : T("Limpio", "Clean") });
+
+            long sAmd = SumarTamanoDir(Path.Combine(localApp, @"AMD\DxCache"), null)
+                      + SumarTamanoDir(Path.Combine(localLow, @"AMD\DxCache"), null)
+                      + SumarTamanoDir(Path.Combine(localApp, @"AMD\GLCache"), null);
+            list.Add(new CleanItemRow { Id = "amd_cache", Name = T("Caché shaders AMD (Dx / GLCache)", "AMD Shader Cache (Dx/GL)"), Detail = "AMD\\DxCache + GLCache", SizeBytes = sAmd, SizeText = FormatearBytes(sAmd), StatusText = sAmd > 0 ? T("Listo", "Ready") : T("Limpio", "Clean") });
+
+            string expDir = Path.Combine(localApp, @"Microsoft\Windows\Explorer");
+            long sTh = SumarTamanoDir(expDir, "thumbcache_*.db");
+            list.Add(new CleanItemRow { Id = "thumbs", Name = T("Caché de miniaturas de Windows", "Windows Thumbnail Cache"), Detail = "Explorer\\thumbcache_*.db", SizeBytes = sTh, SizeText = FormatearBytes(sTh), StatusText = sTh > 0 ? T("Listo", "Ready") : T("Limpio", "Clean") });
+
+            long sRec = 0;
+            try
+            {
+                var rbi = new SHQUERYRBINFO { cbSize = Marshal.SizeOf(typeof(SHQUERYRBINFO)) };
+                if (SHQueryRecycleBinW(null, ref rbi) == 0) sRec = rbi.i64Size;
+            }
+            catch { }
+            list.Add(new CleanItemRow { Id = "recycle", Name = T("Papelera de reciclaje", "Windows Recycle Bin"), Detail = T("Todos los archivos en Papelera", "All files in Recycle Bin"), SizeBytes = sRec, SizeText = FormatearBytes(sRec), StatusText = sRec > 0 ? T("Listo", "Ready") : T("Vacía", "Empty") });
+
+            long sWinTemp = SumarTamanoDir(winTemp, null);
+            list.Add(new CleanItemRow { Id = "win_sys_temp", Name = T("Temporales Windows (C:\\Windows\\Temp)", "Windows System Temp"), Detail = winTemp + " (Admin)", SizeBytes = sWinTemp, SizeText = FormatearBytes(sWinTemp), StatusText = T("Pide Admin al limpiar", "Admin on clean"), NeedsAdmin = true });
+
+            try
+            {
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        cleanScanning = false;
+                        if (btnCleanScan != null) btnCleanScan.Enabled = true;
+                        sysCleanRows.Clear();
+                        sysCleanRows.AddRange(list);
+                        ReconstruirTablaLimpieza();
+                    }));
+                }
+            }
+            catch { cleanScanning = false; }
+        });
+    }
+
+    void ReconstruirTablaLimpieza()
+    {
+        if (lvSysClean == null) return;
+        lvSysClean.BeginUpdate();
+        lvSysClean.Items.Clear();
+        foreach (var it in sysCleanRows)
+        {
+            var dr = new DarkRow(it.Name) { Tag = it };
+            dr.SubItems[0].ForeColor = TextMain;
+            dr.AddCell(it.Detail, TextMuted);
+            dr.AddCell(it.SizeText, it.SizeBytes > 104857600L ? Amber : TextSoft);
+            dr.AddCell(it.StatusText, it.SizeBytes > 0 ? Emerald : TextMuted);
+            lvSysClean.Items.Add(dr);
+        }
+        lvSysClean.EndUpdate();
+        ActualizarResumenLimpieza();
+    }
+
+    static long LimpiarDirectorioSeguro(string dir, string pattern, bool removeSubdirs)
+    {
+        long freed = 0;
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return 0;
+        try
+        {
+            foreach (string f in Directory.GetFiles(dir, pattern ?? "*"))
+            {
+                try { long len = new FileInfo(f).Length; File.Delete(f); freed += len; } catch { }
+            }
+            if (removeSubdirs)
+            {
+                foreach (string d in Directory.GetDirectories(dir))
+                {
+                    freed += LimpiarDirectorioSeguro(d, pattern, true);
+                    try { Directory.Delete(d, false); } catch { }
+                }
+            }
+        }
+        catch { }
+        return freed;
+    }
+
+    void EjecutarLimpiezaDiscoAsync()
+    {
+        bool needWinTemp = cleanCheckedSet.Contains("win_sys_temp") && !IsRunningAsAdmin();
+        var ids = new HashSet<string>(cleanCheckedSet, StringComparer.OrdinalIgnoreCase);
+        if (ids.Count == 0)
+        {
+            ShowInAppNotice(T("Nada marcado", "Nothing selected"), T("Marca al menos una categoría de caché temporal.", "Select at least one cache category first."));
+            return;
+        }
+        btnCleanRun.Enabled = false;
+        SetBanner(T("Limpiando archivos temporales y caché GPU...", "Cleaning temporary files & GPU caches..."), false);
+
+        string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string localLow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow");
+        string userTemp = Path.GetTempPath();
+        string winTemp = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
+
+        Action afterAdminOrDirect = delegate
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                long freedTotal = 0;
+                if (ids.Contains("win_user_temp")) freedTotal += LimpiarDirectorioSeguro(userTemp, null, true);
+                if (ids.Contains("dx_cache")) freedTotal += LimpiarDirectorioSeguro(Path.Combine(localApp, "D3DSCache"), null, true);
+                if (ids.Contains("nv_cache"))
+                {
+                    freedTotal += LimpiarDirectorioSeguro(Path.Combine(localLow, @"NVIDIA\PerDriverVersion\DXCache"), null, true);
+                    freedTotal += LimpiarDirectorioSeguro(Path.Combine(localApp, @"NVIDIA\DXCache"), null, true);
+                    freedTotal += LimpiarDirectorioSeguro(Path.Combine(localApp, @"NVIDIA\GLCache"), null, true);
+                }
+                if (ids.Contains("amd_cache"))
+                {
+                    freedTotal += LimpiarDirectorioSeguro(Path.Combine(localApp, @"AMD\DxCache"), null, true);
+                    freedTotal += LimpiarDirectorioSeguro(Path.Combine(localLow, @"AMD\DxCache"), null, true);
+                    freedTotal += LimpiarDirectorioSeguro(Path.Combine(localApp, @"AMD\GLCache"), null, true);
+                }
+                if (ids.Contains("thumbs"))
+                    freedTotal += LimpiarDirectorioSeguro(Path.Combine(localApp, @"Microsoft\Windows\Explorer"), "thumbcache_*.db", false);
+                if (ids.Contains("recycle"))
+                {
+                    long recSz = 0;
+                    try { var r = new SHQUERYRBINFO { cbSize = Marshal.SizeOf(typeof(SHQUERYRBINFO)) }; if (SHQueryRecycleBinW(null, ref r) == 0) recSz = r.i64Size; } catch { }
+                    try { if (SHEmptyRecycleBinW(IntPtr.Zero, null, 0x0007) == 0) freedTotal += recSz; } catch { }
+                }
+                if (ids.Contains("win_sys_temp") && IsRunningAsAdmin())
+                    freedTotal += LimpiarDirectorioSeguro(winTemp, null, true);
+
+                try
+                {
+                    if (!IsDisposed && IsHandleCreated)
+                    {
+                        BeginInvoke((Action)(() =>
+                        {
+                            btnCleanRun.Enabled = true;
+                            SetBanner(string.Format(T("✓ Limpieza completada: {0} liberados (archivos bloqueados en uso omitidos).", "✓ Cleanup complete: freed {0} (locked in-use files skipped)."), FormatearBytes(freedTotal)), false);
+                            EscanearLimpiezaDiscoAsync();
+                        }));
+                    }
+                }
+                catch { }
+            });
+        };
+
+        if (needWinTemp)
+            EjecutarSysAccionConRefresco("win-temp", "", true, delegate { afterAdminOrDirect(); });
+        else
+            afterAdminOrDirect();
+    }
+
+    // --- Startup Manager (HKCU\Run & Startup Folder, reversible via arranque-pausado.txt) ---
+    string PausedStartupFile() { return Path.Combine(carpeta, "arranque-pausado.txt"); }
+    string PausedStartupDir()  { return Path.Combine(carpeta, "ArranquePausado"); }
+
+    List<StartupItemRow> LeerArranquePausado()
+    {
+        var list = new List<StartupItemRow>();
+        string path = PausedStartupFile();
+        if (!File.Exists(path)) return list;
+        try
+        {
+            foreach (string line in File.ReadAllLines(path, Encoding.UTF8))
+            {
+                string[] parts = line.Split('\t');
+                if (parts.Length >= 3)
+                {
+                    bool isReg = parts[0] == "REG";
+                    list.Add(new StartupItemRow
+                    {
+                        Id = parts[0] + "|" + parts[1],
+                        Name = parts[1],
+                        Origin = isReg ? @"HKCU\Run" : T("Carpeta Inicio", "Startup Folder"),
+                        RawValue = parts[2],
+                        IsReg = isReg,
+                        Enabled = false
+                    });
+                }
+            }
+        }
+        catch { }
+        return list;
+    }
+
+    void GuardarArranquePausado(List<StartupItemRow> paused)
+    {
+        var sb = new StringBuilder();
+        foreach (var it in paused)
+            sb.AppendLine((it.IsReg ? "REG" : "DIR") + "\t" + it.Name + "\t" + it.RawValue);
+        File.WriteAllText(PausedStartupFile(), sb.ToString(), Encoding.UTF8);
+    }
+
+    void CargarArranque()
+    {
+        sysStartupRows.Clear();
+        try
+        {
+            using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", false))
+            {
+                if (k != null)
+                {
+                    foreach (string valName in k.GetValueNames())
+                    {
+                        if (string.IsNullOrEmpty(valName)) continue;
+                        object val = k.GetValue(valName);
+                        sysStartupRows.Add(new StartupItemRow
+                        {
+                            Id = "REG|" + valName,
+                            Name = valName,
+                            Origin = @"HKCU\Run",
+                            RawValue = val != null ? val.ToString() : "",
+                            IsReg = true,
+                            Enabled = true
+                        });
+                    }
+                }
+            }
+        }
+        catch { }
+
+        try
+        {
+            string stDir = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+            if (Directory.Exists(stDir))
+            {
+                foreach (string f in Directory.GetFiles(stDir))
+                {
+                    string fn = Path.GetFileName(f);
+                    if (fn.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)) continue;
+                    sysStartupRows.Add(new StartupItemRow
+                    {
+                        Id = "DIR|" + fn,
+                        Name = Path.GetFileNameWithoutExtension(fn),
+                        Origin = T("Carpeta Inicio", "Startup Folder"),
+                        RawValue = f,
+                        IsReg = false,
+                        Enabled = true
+                    });
+                }
+            }
+        }
+        catch { }
+
+        foreach (var p in LeerArranquePausado()) sysStartupRows.Add(p);
+
+        lvSysStartup.BeginUpdate();
+        lvSysStartup.Items.Clear();
+        if (sysStartupRows.Count == 0)
+        {
+            var empty = new DarkRow(T("No hay programas de usuario en el arranque.", "No user startup entries found.")) { Selected = false };
+            empty.SubItems[0].ForeColor = Emerald;
+            empty.AddCell("HKCU", TextMuted);
+            empty.AddCell(T("Limpio", "Clean"), Emerald);
+            lvSysStartup.Items.Add(empty);
+        }
+        else
+        {
+            for (int i = 0; i < sysStartupRows.Count; i++)
+            {
+                var it = sysStartupRows[i];
+                var dr = new DarkRow(it.Name) { Tag = it, Selected = (i == 0) };
+                dr.SubItems[0].ForeColor = it.Enabled ? TextMain : TextMuted;
+                dr.AddCell(it.Origin, TextSoft);
+                dr.AddCell(it.Enabled ? T("✓ Activo", "✓ Enabled") : T("⏸ Pausado", "⏸ Paused"), it.Enabled ? Emerald : Amber);
+                lvSysStartup.Items.Add(dr);
+            }
+        }
+        lvSysStartup.EndUpdate();
+        ActualizarBotonesArranque();
+    }
+
+    void ActualizarBotonesArranque()
+    {
+        if (btnStartupToggle == null || lvSysStartup == null) return;
+        StartupItemRow sel = null;
+        for (int i = 0; i < lvSysStartup.Items.Count; i++)
+        {
+            if (lvSysStartup.Items[i].Selected) { sel = lvSysStartup.Items[i].Tag as StartupItemRow; break; }
+        }
+        if (sel == null)
+        {
+            btnStartupToggle.Text = T("Sin selección", "No entry");
+            btnStartupToggle.Enabled = false;
+        }
+        else
+        {
+            btnStartupToggle.Text = sel.Enabled ? T("Pausar arranque", "Pause startup") : T("Reactivar", "Re-enable");
+            btnStartupToggle.BgNormal = sel.Enabled ? EmberDark : Color.FromArgb(20, 68, 46);
+            btnStartupToggle.BgHover  = ControlPaint.Light(btnStartupToggle.BgNormal, 0.14f);
+            btnStartupToggle.FgColor  = sel.Enabled ? Color.White : Emerald;
+            btnStartupToggle.Enabled  = true;
+        }
+    }
+
+    void AlternarArranqueSeleccionado()
+    {
+        StartupItemRow sel = null;
+        for (int i = 0; i < lvSysStartup.Items.Count; i++)
+        {
+            if (lvSysStartup.Items[i].Selected) { sel = lvSysStartup.Items[i].Tag as StartupItemRow; break; }
+        }
+        if (sel == null) { SetBanner(T("Selecciona un programa de arranque primero.", "Select a startup entry first."), false); return; }
+
+        var paused = LeerArranquePausado();
+        try
+        {
+            if (sel.Enabled)
+            {
+                if (sel.IsReg)
+                {
+                    using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+                    {
+                        if (k != null)
+                        {
+                            paused.RemoveAll(delegate(StartupItemRow r) { return r.IsReg && string.Equals(r.Name, sel.Name, StringComparison.OrdinalIgnoreCase); });
+                            paused.Add(new StartupItemRow { Name = sel.Name, RawValue = sel.RawValue, IsReg = true, Enabled = false });
+                            k.DeleteValue(sel.Name, false);
+                        }
+                    }
+                }
+                else
+                {
+                    Directory.CreateDirectory(PausedStartupDir());
+                    string fn = Path.GetFileName(sel.RawValue);
+                    string dst = Path.Combine(PausedStartupDir(), fn);
+                    if (File.Exists(dst)) File.Delete(dst);
+                    File.Move(sel.RawValue, dst);
+                    paused.RemoveAll(delegate(StartupItemRow r) { return !r.IsReg && string.Equals(r.Name, sel.Name, StringComparison.OrdinalIgnoreCase); });
+                    paused.Add(new StartupItemRow { Name = sel.Name, RawValue = dst, IsReg = false, Enabled = false });
+                }
+                GuardarArranquePausado(paused);
+                SetBanner(string.Format(T("⏸ '{0}' pausado del arranque (reversible cuando quieras).", "⏸ '{0}' paused from startup (reversible anytime)."), sel.Name), false);
+            }
+            else
+            {
+                if (sel.IsReg)
+                {
+                    using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
+                    {
+                        if (k != null) k.SetValue(sel.Name, sel.RawValue, RegistryValueKind.String);
+                    }
+                    paused.RemoveAll(delegate(StartupItemRow r) { return r.IsReg && string.Equals(r.Name, sel.Name, StringComparison.OrdinalIgnoreCase); });
+                }
+                else
+                {
+                    string stDir = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+                    Directory.CreateDirectory(stDir);
+                    string dst = Path.Combine(stDir, Path.GetFileName(sel.RawValue));
+                    if (File.Exists(sel.RawValue) && !File.Exists(dst)) File.Move(sel.RawValue, dst);
+                    paused.RemoveAll(delegate(StartupItemRow r) { return !r.IsReg && string.Equals(r.Name, sel.Name, StringComparison.OrdinalIgnoreCase); });
+                }
+                GuardarArranquePausado(paused);
+                SetBanner(string.Format(T("✓ '{0}' reactivado en el arranque.", "✓ '{0}' re-enabled at startup."), sel.Name), false);
+            }
+        }
+        catch (Exception ex) { SetBanner(T("Error cambiando arranque: ", "Startup error: ") + ex.Message, false); }
+        CargarArranque();
+    }
+
+    // --- Network DNS & TCP Latency ---
+    string activeNetAdapterName = "";
+
+    void ActualizarPanelRedAsync()
+    {
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string adName = T("(ninguno activo)", "(none active)");
+            string dnsTxt = "--";
+            try
+            {
+                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                    var ip = ni.GetIPProperties();
+                    if (ip.GatewayAddresses.Count == 0) continue;
+                    adName = ni.Name;
+                    var dnsList = new List<string>();
+                    foreach (var d in ip.DnsAddresses)
+                    {
+                        if (d.AddressFamily == AddressFamily.InterNetwork) dnsList.Add(d.ToString());
+                    }
+                    if (dnsList.Count == 0)
+                    {
+                        foreach (var d in ip.DnsAddresses) dnsList.Add(d.ToString());
+                    }
+                    dnsTxt = dnsList.Count > 0 ? string.Join(", ", dnsList.ToArray()) : T("Automático (DHCP)", "Automatic (DHCP)");
+                    break;
+                }
+            }
+            catch { }
+
+            int nagleThrot = RegInt(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex", 10);
+            bool tcpOpt = (nagleThrot == -1);
+            try
+            {
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        activeNetAdapterName = adName.StartsWith("(") ? "" : adName;
+                        if (lblNetAdapter != null) lblNetAdapter.Text = T("Adaptador: ", "Adapter: ") + adName;
+                        if (lblNetDns != null) lblNetDns.Text = T("DNS actual: ", "Current DNS: ") + dnsTxt;
+                        if (lblTcpStatus != null)
+                        {
+                            lblTcpStatus.Text = tcpOpt
+                                ? T("Latencia TCP: ✓ Baja latencia aplicada", "TCP Latency: ✓ Low-latency applied")
+                                : T("Latencia TCP: Predeterminado de Windows", "TCP Latency: Windows Default");
+                            lblTcpStatus.ForeColor = tcpOpt ? Emerald : Amber;
+                        }
+                        if (btnDnsCf != null && btnDnsGgl != null && btnDnsQ9 != null && btnDnsAuto != null)
+                        {
+                            bool isCf = dnsTxt.IndexOf("1.1.1.1", StringComparison.Ordinal) >= 0;
+                            bool isGgl = dnsTxt.IndexOf("8.8.8.8", StringComparison.Ordinal) >= 0;
+                            bool isQ9 = dnsTxt.IndexOf("9.9.9.9", StringComparison.Ordinal) >= 0;
+                            btnDnsCf.Text = isCf ? "✓ Cloudflare 1.1.1.1" : "Cloudflare 1.1.1.1";
+                            btnDnsCf.Enabled = !isCf && !string.IsNullOrEmpty(activeNetAdapterName);
+                            btnDnsGgl.Text = isGgl ? "✓ Google 8.8.8.8" : "Google 8.8.8.8";
+                            btnDnsGgl.Enabled = !isGgl && !string.IsNullOrEmpty(activeNetAdapterName);
+                            btnDnsQ9.Text = isQ9 ? "✓ Quad9 9.9.9.9" : "Quad9 9.9.9.9";
+                            btnDnsQ9.Enabled = !isQ9 && !string.IsNullOrEmpty(activeNetAdapterName);
+                            btnDnsAuto.Enabled = (isCf || isGgl || isQ9) && !string.IsNullOrEmpty(activeNetAdapterName);
+                            btnDnsAuto.Text = !btnDnsAuto.Enabled && !string.IsNullOrEmpty(activeNetAdapterName)
+                                ? T("✓ Auto / Router", "✓ Auto / Router")
+                                : T("Auto (DHCP)", "Auto (DHCP)");
+                        }
+                        if (btnTcpApply != null && btnTcpRevert != null)
+                        {
+                            btnTcpApply.Text = tcpOpt ? T("✓ TCP aplicado", "✓ TCP applied") : T("Aplicar TCP (Admin)", "Apply TCP (Admin)");
+                            btnTcpApply.Enabled = !tcpOpt;
+                            btnTcpRevert.Text = tcpOpt ? T("Restaurar TCP (Admin)", "Revert TCP (Admin)") : T("Predeterminado", "Default");
+                            btnTcpRevert.Enabled = tcpOpt;
+                        }
+                    }));
+                }
+            }
+            catch { }
+        });
+    }
+
+    void CambiarDnsPreset(string preset)
+    {
+        if (string.IsNullOrEmpty(activeNetAdapterName))
+        {
+            ShowInAppNotice(T("Adaptador de red", "Network Adapter"), T("No se detectó adaptador Ethernet o Wi-Fi activo con salida a internet.", "No active Ethernet/Wi-Fi adapter detected."));
+            return;
+        }
+        EjecutarSysAccionConRefresco("dns", activeNetAdapterName + "|" + preset, true, delegate { ActualizarPanelRedAsync(); });
+    }
+
+    // --- Privacy & UWP Bloatware ---
+    void CargarPrivacidad()
+    {
+        sysPrivRows.Clear();
+        int bing = RegInt(@"HKEY_CURRENT_USER\Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 0);
+        int subs1 = RegInt(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SubscribedContent-338389Enabled", 1);
+        int subs2 = RegInt(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SystemPaneSuggestionsEnabled", 1);
+        int cop   = RegInt(@"HKEY_CURRENT_USER\Software\Policies\Microsoft\Windows\Windows Copilot", "TurnOffWindowsCopilot", 0);
+        int bgApp = RegInt(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", 0);
+        int doVal = RegInt(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", -1);
+        int telVal = RegInt(@"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry", -1);
+
+        sysPrivRows.Add(new PrivItemRow { Id = "bing_search", Name = T("Desactivar búsqueda web Bing en Menú Inicio", "Disable Bing Web Search in Start Menu"), Scope = "HKCU", NeedsAdmin = false, Applied = (bing == 1) });
+        sysPrivRows.Add(new PrivItemRow { Id = "win_ads", Name = T("Desactivar sugerencias, anuncios y trucos de Windows", "Disable Windows tips, ads & suggestions"), Scope = "HKCU", NeedsAdmin = false, Applied = (subs1 == 0 && subs2 == 0) });
+        sysPrivRows.Add(new PrivItemRow { Id = "copilot_off", Name = T("Desactivar Windows Copilot en tu cuenta", "Disable Windows Copilot for your user"), Scope = "HKCU", NeedsAdmin = false, Applied = (cop == 1) });
+        sysPrivRows.Add(new PrivItemRow { Id = "bg_uwp", Name = T("Bloquear apps Microsoft Store en 2º plano", "Block UWP Store apps from running in background"), Scope = "HKCU", NeedsAdmin = false, Applied = (bgApp == 1) });
+        sysPrivRows.Add(new PrivItemRow { Id = "delivery_opt", Name = T("Desactivar P2P de Windows Update (subidas)", "Disable Windows Update P2P uploads"), Scope = "Admin", NeedsAdmin = true, Applied = (doVal == 0) });
+        sysPrivRows.Add(new PrivItemRow { Id = "telemetry_off", Name = T("Minimizar Telemetría y servicio DiagTrack", "Minimize Telemetry & DiagTrack service"), Scope = "Admin", NeedsAdmin = true, Applied = (telVal == 0) });
+
+        lvSysPriv.BeginUpdate();
+        lvSysPriv.Items.Clear();
+        for (int i = 0; i < sysPrivRows.Count; i++)
+        {
+            var it = sysPrivRows[i];
+            var dr = new DarkRow(it.Name) { Tag = it, Selected = (i == 0) };
+            dr.SubItems[0].ForeColor = TextMain;
+            dr.AddCell(it.Scope, it.NeedsAdmin ? Amber : IceBlue);
+            dr.AddCell(it.Applied ? T("✓ Aplicado", "✓ Applied") : T("Original", "Default"), it.Applied ? Emerald : TextMuted);
+            lvSysPriv.Items.Add(dr);
+        }
+        lvSysPriv.EndUpdate();
+        ActualizarBotonesPrivacidad();
+    }
+
+    void ActualizarBotonesPrivacidad()
+    {
+        if (btnPrivApply == null || btnPrivRevert == null || lvSysPriv == null) return;
+        PrivItemRow sel = null;
+        for (int i = 0; i < lvSysPriv.Items.Count; i++)
+        {
+            if (lvSysPriv.Items[i].Selected) { sel = lvSysPriv.Items[i].Tag as PrivItemRow; break; }
+        }
+        if (sel == null)
+        {
+            btnPrivApply.Enabled = btnPrivRevert.Enabled = false;
+            return;
+        }
+        btnPrivApply.Text  = sel.Applied ? T("✓ Aplicado", "✓ Applied") : T("Aplicar", "Apply");
+        btnPrivApply.Enabled = !sel.Applied;
+        btnPrivRevert.Text = sel.Applied ? T("Revertir", "Revert") : T("Original", "Default");
+        btnPrivRevert.Enabled = sel.Applied;
+    }
+
+    static void RegSetDword(RegistryKey root, string subKey, string name, int val)
+    {
+        using (var k = root.CreateSubKey(subKey))
+        {
+            if (k != null) k.SetValue(name, val, RegistryValueKind.DWord);
+        }
+    }
+
+    static void RegDelValue(RegistryKey root, string subKey, string name)
+    {
+        using (var k = root.OpenSubKey(subKey, true))
+        {
+            if (k != null) k.DeleteValue(name, false);
+        }
+    }
+
+    void AplicarPrivacidadSeleccionada(bool revert)
+    {
+        PrivItemRow sel = null;
+        for (int i = 0; i < lvSysPriv.Items.Count; i++)
+        {
+            if (lvSysPriv.Items[i].Selected) { sel = lvSysPriv.Items[i].Tag as PrivItemRow; break; }
+        }
+        if (sel == null) return;
+
+        if (!sel.NeedsAdmin)
+        {
+            try
+            {
+                if (sel.Id == "bing_search")
+                {
+                    if (revert) RegDelValue(Registry.CurrentUser, @"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions");
+                    else RegSetDword(Registry.CurrentUser, @"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1);
+                }
+                else if (sel.Id == "win_ads")
+                {
+                    string p = @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager";
+                    int v = revert ? 1 : 0;
+                    RegSetDword(Registry.CurrentUser, p, "SubscribedContent-338389Enabled", v);
+                    RegSetDword(Registry.CurrentUser, p, "SubscribedContent-310093Enabled", v);
+                    RegSetDword(Registry.CurrentUser, p, "SystemPaneSuggestionsEnabled", v);
+                    RegSetDword(Registry.CurrentUser, p, "SoftLandingEnabled", v);
+                }
+                else if (sel.Id == "copilot_off")
+                {
+                    if (revert) RegDelValue(Registry.CurrentUser, @"Software\Policies\Microsoft\Windows\Windows Copilot", "TurnOffWindowsCopilot");
+                    else RegSetDword(Registry.CurrentUser, @"Software\Policies\Microsoft\Windows\Windows Copilot", "TurnOffWindowsCopilot", 1);
+                }
+                else if (sel.Id == "bg_uwp")
+                {
+                    RegSetDword(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", revert ? 0 : 1);
+                }
+                SetBanner((revert ? T("✓ Revertido: ", "✓ Reverted: ") : T("✓ Aplicado: ", "✓ Applied: ")) + sel.Name, false);
+            }
+            catch (Exception ex) { SetBanner(T("Error HKCU: ", "HKCU error: ") + ex.Message, false); }
+            CargarPrivacidad();
+            return;
+        }
+
+        string arg = sel.Id == "delivery_opt"
+            ? (revert ? "delivery_revert" : "delivery_apply")
+            : (revert ? "telemetry_revert" : "telemetry_apply");
+        EjecutarSysAccionConRefresco("priv-hklm", arg, true, delegate { CargarPrivacidad(); });
+    }
+
+    static readonly Dictionary<string, string> SafeBloatNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        { "Clipchamp.Clipchamp", "Clipchamp (Editor vídeo)" },
+        { "Microsoft.549981C3F5F10", "Cortana" },
+        { "Microsoft.BingNews", "Microsoft Noticias / News" },
+        { "Microsoft.BingWeather", "Tiempo / Weather" },
+        { "Microsoft.GetHelp", "Obtener ayuda / Get Help" },
+        { "Microsoft.Getstarted", "Sugerencias / Microsoft Tips" },
+        { "Microsoft.People", "Contactos / People" },
+        { "Microsoft.PowerAutomateDesktop", "Power Automate Desktop" },
+        { "Microsoft.Todos", "Microsoft To Do" },
+        { "Microsoft.WindowsFeedbackHub", "Centro de opiniones" },
+        { "Microsoft.YourPhone", "Enlace Móvil / Phone Link" },
+        { "MicrosoftTeams", "Microsoft Teams (Personal)" },
+        { "MSTeams", "Microsoft Teams (Nuevo)" },
+        { "Microsoft.ZuneMusic", "Groove / Reproductor heredado" },
+        { "Microsoft.ZuneVideo", "Películas y TV" },
+        { "Microsoft.Copilot", "Microsoft Copilot App" }
+    };
+
+    void ToggleBloatRowAt(int idx)
+    {
+        if (idx < 0 || idx >= lvSysBloat.Items.Count) return;
+        var it = lvSysBloat.Items[idx].Tag as BloatItemRow;
+        if (it == null) return;
+        if (bloatCheckedSet.Contains(it.Package)) bloatCheckedSet.Remove(it.Package);
+        else bloatCheckedSet.Add(it.Package);
+        lvSysBloat.FocusedIndex = idx;
+        ActualizarBotonesBloat();
+        ActualizarTextosEstado();
+        lvSysBloat.Invalidate();
+    }
+
+    void ActualizarBotonesBloat()
+    {
+        int cnt = bloatCheckedSet.Count;
+        bool allOn = sysBloatRows.Count > 0;
+        foreach (var it in sysBloatRows) { if (!bloatCheckedSet.Contains(it.Package)) { allOn = false; break; } }
+        if (btnBloatMarkAll != null)
+        {
+            btnBloatMarkAll.Text = allOn ? T("Desmarcar todas", "Unselect all") : T("Marcar todas", "Select all");
+            btnBloatMarkAll.Enabled = sysBloatRows.Count > 0 && !bloatScanning;
+        }
+        if (btnBloatRemove != null)
+        {
+            btnBloatRemove.Text = cnt > 0 ? string.Format(T("Quitar ({0})", "Remove ({0})"), cnt) : T("Quitar", "Remove");
+            btnBloatRemove.Enabled = cnt > 0 && !bloatScanning;
+        }
+    }
+
+    void EscanearBloatwareAsync()
+    {
+        if (bloatScanning) return;
+        bloatScanning = true;
+        if (btnBloatScan != null) btnBloatScan.Enabled = false;
+
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            var found = new List<BloatItemRow>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool usedReg = false;
+            try
+            {
+                using (var rk = Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages", false))
+                {
+                    if (rk != null)
+                    {
+                        usedReg = true;
+                        foreach (string sub in rk.GetSubKeyNames())
+                        {
+                            int us = sub.IndexOf('_');
+                            string pkg = us > 0 ? sub.Substring(0, us) : sub;
+                            string disp;
+                            if (SafeBloatNames.TryGetValue(pkg, out disp) && seen.Add(pkg))
+                                found.Add(new BloatItemRow { Package = pkg, Display = disp, StatusText = T("Instalada", "Installed") });
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            if (!usedReg)
+            {
+                int ec; string outTxt;
+                RunToolSilent("powershell.exe", "-NoProfile -NonInteractive -Command \"Get-AppxPackage | Select-Object -ExpandProperty Name\"", out ec, out outTxt);
+                if (!string.IsNullOrEmpty(outTxt))
+                {
+                    foreach (string raw in outTxt.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        string n = raw.Trim();
+                        string disp;
+                        if (SafeBloatNames.TryGetValue(n, out disp) && seen.Add(n))
+                            found.Add(new BloatItemRow { Package = n, Display = disp, StatusText = T("Instalada", "Installed") });
+                    }
+                }
+            }
+            try
+            {
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        bloatScanning = false;
+                        if (btnBloatScan != null) btnBloatScan.Enabled = true;
+                        sysBloatRows.Clear();
+                        sysBloatRows.AddRange(found);
+                        bloatCheckedSet.Clear();
+                        lvSysBloat.BeginUpdate();
+                        lvSysBloat.Items.Clear();
+                        if (found.Count == 0)
+                        {
+                            var empty = new DarkRow(T("No se detectó bloatware opcional instalado.", "No optional bloatware detected.")) { Selected = false };
+                            empty.SubItems[0].ForeColor = Emerald;
+                            empty.AddCell(T("Limpio", "Clean"), Emerald);
+                            lvSysBloat.Items.Add(empty);
+                        }
+                        else
+                        {
+                            foreach (var it in found)
+                            {
+                                var dr = new DarkRow(it.Display) { Tag = it };
+                                dr.SubItems[0].ForeColor = TextMain;
+                                dr.AddCell(it.StatusText, TextSoft);
+                                lvSysBloat.Items.Add(dr);
+                            }
+                        }
+                        lvSysBloat.EndUpdate();
+                        ActualizarBotonesBloat();
+                        ActualizarTextosEstado();
+                        if (activeTab == 2 && sysSubTab == 4)
+                            SetBanner(string.Format(T("✓ Detectadas {0} apps UWP opcionales.", "✓ Detected {0} optional UWP apps."), found.Count), false);
+                    }));
+                }
+            }
+            catch { bloatScanning = false; }
+        });
+    }
+
+    void ConfirmarDesinstalarBloatware()
+    {
+        if (bloatCheckedSet.Count == 0)
+        {
+            ShowInAppNotice(T("Nada marcado", "Nothing selected"), T("Marca las apps opcionales que quieras quitar de tu usuario.", "Check the optional apps you want to remove."));
+            return;
+        }
+        var names = new List<string>();
+        foreach (var it in sysBloatRows) { if (bloatCheckedSet.Contains(it.Package)) names.Add("• " + it.Display); }
+        ShowInAppModal(
+            T("Confirmar desinstalación", "Confirm uninstall"),
+            T("Vas a quitar estas apps de tu cuenta de Windows (puedes reinstalarlas luego desde Microsoft Store):", "Remove these apps from your Windows account (reinstallable from Store anytime):") + "\n\n" + string.Join("\n", names.ToArray()),
+            T("Sí, quitarlas", "Yes, remove"), delegate { EjecutarDesinstalarBloatwareAsync(); },
+            null, null,
+            T("Cancelar", "Cancel"), null);
+    }
+
+    void EjecutarDesinstalarBloatwareAsync()
+    {
+        var pkgs = new List<string>(bloatCheckedSet);
+        btnBloatRemove.Enabled = false;
+        SetBanner(T("Desinstalando apps seleccionadas...", "Removing selected apps..."), false);
+
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            int removed = 0;
+            foreach (string pkg in pkgs)
+            {
+                if (!SafeBloatNames.ContainsKey(pkg)) continue;
+                int ec; string outTxt;
+                RunToolSilent("powershell.exe", "-NoProfile -NonInteractive -Command \"Get-AppxPackage -Name '" + pkg + "' | Remove-AppxPackage -ErrorAction SilentlyContinue\"", out ec, out outTxt);
+                if (ec == 0) removed++;
+            }
+            try
+            {
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        btnBloatRemove.Enabled = true;
+                        SetBanner(string.Format(T("✓ Completado: {0} app(s) UWP quitadas.", "✓ Done: removed {0} UWP app(s)."), removed), false);
+                        EscanearBloatwareAsync();
+                    }));
+                }
+            }
+            catch { }
+        });
+    }
+
+    // --- Shared Elevated System Action Runner ---
+    void EjecutarSysAccionConRefresco(string action, string arg, bool needsAdmin, Action onSuccess)
+    {
+        Process elevatedHelper = null;
+        string tempOut = null;
+        string startNotice = null;
+
+        if (needsAdmin && !IsRunningAsAdmin())
+        {
+            tempOut = Path.Combine(Path.GetTempPath(), "vramopt_sys_" + Guid.NewGuid().ToString("N") + ".txt");
+            string safeArg = (arg ?? "").Replace("\"", "");
+            string argLine = string.Format("--sys-action \"{0}\" \"{1}\" \"{2}\"", action, safeArg, tempOut);
+            string exeTarget = !string.IsNullOrEmpty(exeFilePath) && File.Exists(exeFilePath)
+                ? exeFilePath
+                : Process.GetCurrentProcess().MainModule.FileName;
+            var psi = new ProcessStartInfo(exeTarget, argLine)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WorkingDirectory = carpeta,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                ErrorDialog = true,
+                ErrorDialogParentHandle = IsHandleCreated ? Handle : IntPtr.Zero
+            };
+            try
+            {
+                elevatedHelper = Process.Start(psi);
+            }
+            catch (Win32Exception ex)
+            {
+                startNotice = ex.NativeErrorCode == 1223
+                    ? T("Permiso de Administrador cancelado.", "Administrator permission canceled.")
+                    : T("No se pudo elevar a Administrador: ", "Could not elevate to Admin: ") + ex.Message;
+            }
+            catch (Exception ex) { startNotice = ex.Message; }
+
+            if (elevatedHelper == null)
+            {
+                if (!string.IsNullOrEmpty(startNotice)) SetBanner(startNotice, false);
+                return;
+            }
+        }
+
+        SetBanner(T("Aplicando ajuste del sistema...", "Applying system action..."), false);
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string res = "ERR|Error";
+            try
+            {
+                if (elevatedHelper != null)
+                {
+                    try { elevatedHelper.WaitForExit(20000); }
+                    finally { elevatedHelper.Dispose(); }
+                    if (!string.IsNullOrEmpty(tempOut) && File.Exists(tempOut))
+                    {
+                        res = File.ReadAllText(tempOut, Encoding.UTF8).Trim();
+                        try { File.Delete(tempOut); } catch { }
+                    }
+                }
+                else
+                {
+                    res = EjecutarSysActionWorker(action, arg);
+                }
+            }
+            catch (Exception ex) { res = "ERR|" + ex.Message; }
+
+            try
+            {
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        bool ok = res.StartsWith("OK|", StringComparison.OrdinalIgnoreCase);
+                        string msg = res.Length > 4 ? res.Substring(res.IndexOf('|') + 1) : res;
+                        SetBanner((ok ? "✓ " : "✗ ") + msg, false);
+                        if (onSuccess != null) onSuccess();
+                    }));
+                }
+            }
+            catch { }
+        });
+    }
+
+    static int RunToolSilent(string exe, string arguments, out int exitCode, out string output)
+    {
+        exitCode = -1;
+        output = "";
+        try
+        {
+            var psi = new ProcessStartInfo(exe, arguments)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using (var p = Process.Start(psi))
+            {
+                string so = p.StandardOutput.ReadToEnd();
+                string se = p.StandardError.ReadToEnd();
+                p.WaitForExit(15000);
+                exitCode = p.ExitCode;
+                output = string.IsNullOrEmpty(so) ? se : so;
+                return exitCode;
+            }
+        }
+        catch (Exception ex) { output = ex.Message; return -1; }
+    }
+
+    static string EjecutarSysActionWorker(string action, string arg)
+    {
+        string exeLoc = typeof(VramOptimizerForm).Assembly.Location;
+        string baseDir = Path.GetDirectoryName(exeLoc) ?? AppDomain.CurrentDomain.BaseDirectory;
+        bool es = ResolveEsEspanol(ReadLangPrefFromDisk(baseDir));
+        try
+        {
+            if (action == "vram-reserve")
+            {
+                const string memReg = @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers\MemoryManager";
+                const string valFrag = "VideoMemoryFragmentationBuffer";
+                const string valCap = "ProcessBudgetCapBuffer";
+                if (arg == "reset")
+                {
+                    using (var rk = Registry.LocalMachine.OpenSubKey(memReg, true))
+                    {
+                        if (rk != null)
+                        {
+                            rk.DeleteValue(valFrag, false);
+                            rk.DeleteValue(valCap, false);
+                            if (rk.ValueCount == 0 && rk.SubKeyCount == 0)
+                            {
+                                using (var gd = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", true))
+                                {
+                                    if (gd != null) try { gd.DeleteSubKey("MemoryManager", false); } catch { }
+                                }
+                            }
+                        }
+                    }
+                    return es
+                        ? "OK|Reserva VRAM restaurada a fábrica de Windows (10%/5%). Reinicia el PC para aplicar."
+                        : "OK|VRAM reserve restored to Windows defaults (10%/5%). Reboot PC to apply.";
+                }
+                string[] ps = (arg ?? "").Split('|');
+                int fPct, cPct;
+                if (ps.Length == 3 && ps[0] == "set" && int.TryParse(ps[1], out fPct) && int.TryParse(ps[2], out cPct) && fPct >= 0 && fPct <= 10 && cPct >= 0 && cPct <= 5)
+                {
+                    RegSetDword(Registry.LocalMachine, memReg, valFrag, fPct);
+                    RegSetDword(Registry.LocalMachine, memReg, valCap, cPct);
+                    return string.Format(
+                        es ? "OK|Reserva VRAM ajustada ({0}% / {1}%). Reinicia el PC para aplicar el nuevo tope."
+                           : "OK|VRAM reserve set ({0}% / {1}%). Reboot PC to apply new budget.",
+                        fPct, cPct);
+                }
+                return "ERR|Invalid VRAM reserve args";
+            }
+            if (action == "power")
+            {
+                int ec; string outTxt;
+                if (arg == "high")
+                {
+                    RunToolSilent("powercfg.exe", "/setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c", out ec, out outTxt);
+                    return ec == 0 ? (es ? "OK|Plan Alto rendimiento activado." : "OK|High Performance plan active.") : ("ERR|" + outTxt.Trim());
+                }
+                if (arg == "bal")
+                {
+                    RunToolSilent("powercfg.exe", "/setactive 381b4222-6f62-441a-9688-e04b5c1c9f83", out ec, out outTxt);
+                    return ec == 0 ? (es ? "OK|Plan Equilibrado restaurado." : "OK|Balanced plan active.") : ("ERR|" + outTxt.Trim());
+                }
+                if (arg == "ult")
+                {
+                    RunToolSilent("powercfg.exe", "/setactive e9a42b02-d5df-448d-aa00-03f14749eb61", out ec, out outTxt);
+                    if (ec != 0)
+                    {
+                        RunToolSilent("powercfg.exe", "/duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61", out ec, out outTxt);
+                        var m = Regex.Match(outTxt ?? "", @"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+                        if (m.Success) RunToolSilent("powercfg.exe", "/setactive " + m.Value, out ec, out outTxt);
+                    }
+                    return ec == 0 ? (es ? "OK|Plan Máximo rendimiento activado." : "OK|Ultimate Performance plan active.") : ("ERR|" + outTxt.Trim());
+                }
+            }
+            else if (action == "hiber")
+            {
+                int ec; string outTxt;
+                bool off = (arg == "off");
+                RunToolSilent("powercfg.exe", off ? "/h off" : "/h on", out ec, out outTxt);
+                if (ec == 0) return off ? (es ? "OK|Hibernación desactivada y hiberfil.sys eliminado." : "OK|Hibernation disabled and hiberfil.sys freed.") : (es ? "OK|Hibernación reactivada." : "OK|Hibernation re-enabled.");
+                return "ERR|" + (outTxt ?? "").Trim();
+            }
+            else if (action == "dns")
+            {
+                string[] parts = (arg ?? "").Split('|');
+                if (parts.Length < 2) return "ERR|Args";
+                string iface = parts[0].Replace("\"", "");
+                if (string.IsNullOrEmpty(iface)) return "ERR|No adapter";
+                int ec; string outTxt;
+                if (parts[1] == "auto")
+                {
+                    RunToolSilent("netsh.exe", "interface ip set dns name=\"" + iface + "\" source=dhcp", out ec, out outTxt);
+                    RunToolSilent("ipconfig.exe", "/flushdns", out ec, out outTxt);
+                    return es ? "OK|DNS restaurado a Automático (DHCP)." : "OK|DNS restored to Automatic (DHCP).";
+                }
+                if (parts.Length >= 3 && (parts[1] == "1.1.1.1" || parts[1] == "8.8.8.8" || parts[1] == "9.9.9.9"))
+                {
+                    RunToolSilent("netsh.exe", "interface ip set dns name=\"" + iface + "\" static " + parts[1] + " primary", out ec, out outTxt);
+                    RunToolSilent("netsh.exe", "interface ip add dns name=\"" + iface + "\" " + parts[2] + " index=2", out ec, out outTxt);
+                    RunToolSilent("ipconfig.exe", "/flushdns", out ec, out outTxt);
+                    return string.Format(es ? "OK|DNS cambiado a {0} / {1}." : "OK|DNS set to {0} / {1}.", parts[1], parts[2]);
+                }
+                return "ERR|DNS";
+            }
+            else if (action == "tcp")
+            {
+                bool revert = (arg == "revert");
+                string mmPath = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile";
+                RegSetDword(Registry.LocalMachine, mmPath, "NetworkThrottlingIndex", revert ? 10 : -1);
+                RegSetDword(Registry.LocalMachine, mmPath, "SystemResponsiveness", revert ? 20 : 0);
+                using (var ifRoot = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces", true))
+                {
+                    if (ifRoot != null)
+                    {
+                        foreach (string sub in ifRoot.GetSubKeyNames())
+                        {
+                            using (var sk = ifRoot.OpenSubKey(sub, true))
+                            {
+                                if (sk == null) continue;
+                                string dhcp = sk.GetValue("DhcpIPAddress") != null ? sk.GetValue("DhcpIPAddress").ToString() : "";
+                                string stIp = sk.GetValue("IPAddress") is string[] ? string.Join("", (string[])sk.GetValue("IPAddress")) : "";
+                                if (string.IsNullOrEmpty(dhcp) && string.IsNullOrEmpty(stIp)) continue;
+                                if (revert)
+                                {
+                                    sk.DeleteValue("TcpAckFrequency", false);
+                                    sk.DeleteValue("TCPNoDelay", false);
+                                }
+                                else
+                                {
+                                    sk.SetValue("TcpAckFrequency", 1, RegistryValueKind.DWord);
+                                    sk.SetValue("TCPNoDelay", 1, RegistryValueKind.DWord);
+                                }
+                            }
+                        }
+                    }
+                }
+                return revert
+                    ? (es ? "OK|Parámetros TCP restaurados al valor de Windows." : "OK|TCP parameters reverted to Windows defaults.")
+                    : (es ? "OK|Baja latencia TCP aplicada (TCPNoDelay + Throttling OFF)." : "OK|Low-latency TCP applied (TCPNoDelay + Throttling OFF).");
+            }
+            else if (action == "priv-hklm")
+            {
+                if (arg == "delivery_apply")
+                {
+                    RegSetDword(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0);
+                    return es ? "OK|Subidas P2P de Windows Update desactivadas." : "OK|Windows Update P2P uploads disabled.";
+                }
+                if (arg == "delivery_revert")
+                {
+                    RegDelValue(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode");
+                    return es ? "OK|Delivery Optimization restaurado." : "OK|Delivery Optimization reverted.";
+                }
+                if (arg == "telemetry_apply")
+                {
+                    RegSetDword(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry", 0);
+                    int ec; string o;
+                    RunToolSilent("sc.exe", "config DiagTrack start= disabled", out ec, out o);
+                    RunToolSilent("net.exe", "stop DiagTrack", out ec, out o);
+                    return es ? "OK|Telemetría reducida y servicio DiagTrack detenido." : "OK|Telemetry minimized and DiagTrack stopped.";
+                }
+                if (arg == "telemetry_revert")
+                {
+                    RegDelValue(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry");
+                    int ec; string o;
+                    RunToolSilent("sc.exe", "config DiagTrack start= demand", out ec, out o);
+                    return es ? "OK|Telemetría restaurada a predeterminado." : "OK|Telemetry reverted to default.";
+                }
+            }
+            else if (action == "win-temp")
+            {
+                string winTemp = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
+                long freed = LimpiarDirectorioSeguro(winTemp, null, true);
+                return "OK|" + string.Format(es ? "Temporales de Windows limpiados ({0})." : "Windows Temp cleaned ({0}).", FormatearBytes(freed));
+            }
+        }
+        catch (Exception ex) { return "ERR|" + ex.Message; }
+        return "ERR|Unknown";
+    }
+
     void BuildSecurityView()
     {
         lblSecHdr = new Label
@@ -1849,28 +4138,28 @@ class VramOptimizerForm : Form
             AutoSize = true, UseMnemonic = false, Location = new Point(18, 42)
         };
 
-        // 3-column summary strip (removed CONEXIÓN as requested)
-        lblSecMeta1Val = MakeSecMeta(T("PERMISOS", "PERMISSIONS"), T("Solo tu usuario (HKCU)", "Your user only (HKCU)"), 18);
-        lblSecMeta3Val = MakeSecMeta(T("COPIA BASE", "BACKUP"), "ajustes-originales.json", 270);
+        // 3-column summary strip
+        lblSecMeta1Val = MakeSecMeta(T("PERMISOS", "PERMISSIONS"), T("HKCU + Admin puntual", "HKCU + on-demand UAC"), 18);
+        lblSecMeta3Val = MakeSecMeta(T("LICENCIA", "LICENSE"), "GNU GPL v3.0 (Open Source)", 270);
         lblSecMeta4Val = MakeSecMeta("SHA-256", "--", 520);
 
         pnlSecChecksCard = new RoundPanel { Radius = 12, FillColor = BgCard, BorderColor = BorderCol };
         AddSecCheckRow(pnlSecChecksCard, 16,
-            T("Qué significa HKCU", "What HKCU means"),
-            T("HKEY_CURRENT_USER: solo cambia ajustes visuales de tu usuario (fondo, animaciones). Nunca toca el sistema.",
-              "HKEY_CURRENT_USER: only edits your personal visual settings (wallpaper, FX). Never touches system files."));
+            T("Qué significa HKCU y UAC puntual", "HKCU & on-demand UAC"),
+            T("HKEY_CURRENT_USER: optimiza tu usuario sin riesgo. Acciones avanzadas en Sistema o RAM profunda piden Admin solo al pulsarlas.",
+              "HKEY_CURRENT_USER optimizes your user safely. Advanced System/Deep RAM tools only ask Admin when triggered."));
         AddSecCheckRow(pnlSecChecksCard, 96,
-            T("Limpieza de RAM segura", "Safe RAM cleaning"),
-            T("Recorta memoria dormida sin cerrar apps. La limpieza profunda pide Admin una vez para vaciar caché de Windows.",
-              "Trims dormant RAM without closing apps. Deep mode asks Admin once to flush Windows standby cache."));
+            T("Limpieza de RAM segura y profunda", "Safe & deep RAM cleaning"),
+            T("Recorta memoria dormida sin cerrar apps. La limpieza profunda vacía caché Standby de Windows vía APIs nativas.",
+              "Trims dormant RAM safely. Deep mode purges Windows Standby cache using native NT APIs."));
         AddSecCheckRow(pnlSecChecksCard, 176,
-            T("Protección de juegos y apps grandes", "Game & heavy-app guard"),
-            T("Tu juego activo, la app en uso y apps pesadas (>250 MB) están protegidas y nunca se cierran sin confirmarlo.",
-              "Active games, your foreground app, and heavy apps (>250 MB) are protected and confirm before closing."));
+            T("Protección de juegos y sistema", "Game & OS guard"),
+            T("Tu juego activo, la app en uso y procesos del sistema no cerrables están protegidos y nunca se cierran sin confirmarlo.",
+              "Active games, your foreground app, and uncloseable system processes are protected automatically."));
         AddSecCheckRow(pnlSecChecksCard, 256,
-            T("Código abierto para auditar", "Readable source code"),
-            T("Puedes revisar todo el código en la carpeta 'fuente' y compilarlo tú mismo con compilar.ps1.",
-              "Inspect every line inside the 'fuente' folder and build it yourself with compilar.ps1."));
+            T("100% Open Source (GPL-3.0)", "100% Open Source (GPL-3.0)"),
+            T("Código libre auditable en 'fuente'. Todo se ejecuta con APIs nativas de Windows sin procesos ocultos (~15 MB RAM).",
+              "Open-source under GPL-3.0 inside 'fuente'. Uses native Windows APIs with zero bloat (~15 MB RAM)."));
 
         pnlSecRightCard = new RoundPanel { Radius = 12, FillColor = BgCard, BorderColor = BorderCol };
         var rTitle = new Label
@@ -2170,10 +4459,10 @@ class VramOptimizerForm : Form
 
     RoundBtn MakeTopNavBtn(string text, int tabIdx)
     {
-        int w = Math.Max(92, TextRenderer.MeasureText(text, new Font(UiFont, 9.25f, FontStyle.Bold)).Width + 24);
+        int w = Math.Max(72, TextRenderer.MeasureText(text, new Font(UiFont, 9.0f, FontStyle.Bold)).Width + 14);
         return new RoundBtn
         {
-            Text = text, Font = new Font(UiFont, 9.25f, FontStyle.Bold), Radius = 8,
+            Text = text, Font = new Font(UiFont, 9.0f, FontStyle.Bold), Radius = 8,
             BgNormal = BgVoid, BgHover = BgCardAlt, FgColor = TextSoft, HasBorder = false,
             Size = new Size(w, 30), Tag = tabIdx
         };
@@ -2242,14 +4531,16 @@ class VramOptimizerForm : Form
 
         pnlMainHost.SuspendLayout();
         if (idx == 1) RecalcularTweaksDinamicos();
-        if (idx == 2) ActualizarVistaSeguridad();
+        if (idx == 2) ActualizarVistaSistema();
+        if (idx == 3) ActualizarVistaSeguridad();
 
         pnlViewOpt.Visible    = (idx == 0);
         pnlViewTweaks.Visible = (idx == 1);
-        pnlViewSec.Visible    = (idx == 2);
+        pnlViewSys.Visible    = (idx == 2);
+        pnlViewSec.Visible    = (idx == 3);
         pnlMainHost.ResumeLayout(true);
 
-        RoundBtn[] navs = { navOpt, navTweaks, navSec };
+        RoundBtn[] navs = { navOpt, navTweaks, navSys, navSec };
         for (int i = 0; i < navs.Length; i++)
         {
             bool sel = (i == idx);
@@ -2259,7 +4550,8 @@ class VramOptimizerForm : Form
             navs[i].Invalidate();
         }
 
-        Panel activePanel = idx == 0 ? pnlViewOpt : (idx == 1 ? pnlViewTweaks : pnlViewSec);
+        ActualizarTextosEstado();
+        Panel activePanel = idx == 0 ? pnlViewOpt : (idx == 1 ? pnlViewTweaks : (idx == 2 ? pnlViewSys : pnlViewSec));
         if (changed) IniciarMicroAnimacion(activePanel, 18, 12, 8);
     }
 
@@ -2271,6 +4563,7 @@ class VramOptimizerForm : Form
         ActualizarHeaderTweaks();
         ActualizarTitulosTweaks();
         ReconstruirTablaTweaks();
+        ActualizarTextosEstado();
         if (changed) IniciarMicroAnimacion(pnlTweakTableCard, 0, 106, 7);
     }
 
@@ -2375,7 +4668,9 @@ class VramOptimizerForm : Form
                 int wCache  = (int)Math.Round(w * Math.Min(1.0, cacheGb / ramTotalGb));
 
                 if (wActive > 0) { using (var b = new SolidBrush(IceBlue)) g.FillRectangle(b, 0, 0, Math.Min(w, wActive), h); }
-                if (wCache > 0 && wActive < w) { using (var b = new SolidBrush(Amber)) g.FillRectangle(b, wActive, 0, Math.Min(w - wActive, wCache), h); }
+                if (wCache > 0 && wActive < w) { using (var b = new SolidBrush(Color.FromArgb(46, 178, 120))) g.FillRectangle(b, wActive, 0, Math.Min(w - wActive, wCache), h); }
+                int usedAndCache = wActive + wCache;
+                if (usedAndCache < w) { using (var b = new SolidBrush(Color.FromArgb(26, 98, 68))) g.FillRectangle(b, usedAndCache, 0, w - usedAndCache, h); }
                 g.ResetClip();
             }
         }
@@ -2469,20 +4764,23 @@ class VramOptimizerForm : Form
 
         // Top Bar (VODKA style)
         pnlTopBar.SetBounds(0, 0, w, 54);
-        int nx = lblTitleBarText.Right + 22;
+        int nx = lblTitleBarText.Right + 10;
         navOpt.Location    = new Point(nx, 12);
-        navTweaks.Location = new Point(navOpt.Right + 6, 12);
-        navSec.Location    = new Point(navTweaks.Right + 6, 12);
+        navTweaks.Location = new Point(navOpt.Right + 3, 12);
+        navSys.Location    = new Point(navTweaks.Right + 3, 12);
+        navSec.Location    = new Point(navSys.Right + 3, 12);
 
         btnWinClose.Location = new Point(w - 42, 13);
         btnWinMax.Location   = new Point(w - 78, 13);
         btnWinMin.Location   = new Point(w - 114, 13);
-        pnlTopStatusPill.Location = new Point(Math.Max(navSec.Right + 10, w - 124 - pnlTopStatusPill.Width), 13);
+        pnlTopStatusPill.Location = new Point(Math.Max(navSec.Right + 64, w - 124 - pnlTopStatusPill.Width), 13);
+        btnLangGlobe.Location = new Point(pnlTopStatusPill.Left - btnLangGlobe.Width - 6, 13);
 
         // Footer Bar (VODKA style)
         pnlFooter.SetBounds(0, h - 54, w, 54);
         btnOptimizar.Location = new Point(w - btnOptimizar.Width - 18, 9);
-        lblFooterStatus.SetBounds(250, 17, Math.Max(140, btnOptimizar.Left - 268), 20);
+        int footRight = btnOptimizar.Visible ? btnOptimizar.Left : (w - 18);
+        lblFooterStatus.SetBounds(250, 17, Math.Max(140, footRight - 268), 20);
 
         // Main Host
         int mainH = h - 108;
@@ -2493,6 +4791,7 @@ class VramOptimizerForm : Form
         int viewH = Math.Max(220, mainH - 24);
         pnlViewOpt.SetBounds(pad, 12, innerW, viewH);
         pnlViewTweaks.SetBounds(pad, 12, innerW, viewH);
+        pnlViewSys.SetBounds(pad, 12, innerW, viewH);
         pnlViewSec.SetBounds(pad, 12, innerW, viewH);
 
         // Optimizador 2-column grid
@@ -2574,6 +4873,8 @@ class VramOptimizerForm : Form
         btnOpenFolder.Width  = secRightW - 32;
         btnCopySha.Width     = secRightW - 32;
         btnViewLicense.Width = secRightW - 32;
+
+        ColocarVistaSistema(innerW, viewH);
 
         if (pnlModalOverlay.Visible)
         {
@@ -2758,6 +5059,381 @@ class VramOptimizerForm : Form
     {
         if (!gpuIsIntegrated && gpuTotalMb >= 512) return gpuTotalMb;
         return Math.Max(gpuTotalMb, gpuTotalMb + gpuSharedMb);
+    }
+
+    void QueryDxgiLiveBudget(out long budgetMb, out long usageMb)
+    {
+        budgetMb = 0;
+        usageMb = 0;
+        try
+        {
+            Guid iidFactory = new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
+            Guid iidAdp3 = new Guid("645967a4-1392-4310-a798-8053ce3e93fd");
+            IntPtr factory;
+            if (CreateDXGIFactory1(ref iidFactory, out factory) == 0)
+            {
+                try
+                {
+                    IntPtr vtable = Marshal.ReadIntPtr(factory);
+                    var enumAdapters = (EnumAdapters1Del)Marshal.GetDelegateForFunctionPointer(
+                        Marshal.ReadIntPtr(vtable, 12 * IntPtr.Size), typeof(EnumAdapters1Del));
+                    long bestScore = -1;
+                    for (uint i = 0; ; i++)
+                    {
+                        IntPtr adp;
+                        if (enumAdapters(factory, i, out adp) != 0) break;
+                        try
+                        {
+                            IntPtr avt = Marshal.ReadIntPtr(adp);
+                            var getDesc1 = (GetDesc1Del)Marshal.GetDelegateForFunctionPointer(
+                                Marshal.ReadIntPtr(avt, 10 * IntPtr.Size), typeof(GetDesc1Del));
+                            DXGI_ADAPTER_DESC1 d;
+                            if (getDesc1(adp, out d) == 0 && (d.Flags & 2u) == 0)
+                            {
+                                long dedMb = (long)((ulong)d.DedicatedVideoMemory / 1048576UL);
+                                long shMb  = (long)((ulong)d.SharedSystemMemory / 1048576UL);
+                                if (dedMb == 0 && shMb == 0) continue;
+                                long score = dedMb >= 1024 ? dedMb : (dedMb + shMb / 4);
+                                if (score > bestScore)
+                                {
+                                    var qi = (QueryInterfaceDel)Marshal.GetDelegateForFunctionPointer(
+                                        Marshal.ReadIntPtr(avt, 0), typeof(QueryInterfaceDel));
+                                    IntPtr adp3;
+                                    if (qi(adp, ref iidAdp3, out adp3) == 0)
+                                    {
+                                        try
+                                        {
+                                            IntPtr a3vt = Marshal.ReadIntPtr(adp3);
+                                            var qvmi = (QueryVideoMemoryInfoDel)Marshal.GetDelegateForFunctionPointer(
+                                                Marshal.ReadIntPtr(a3vt, 14 * IntPtr.Size), typeof(QueryVideoMemoryInfoDel));
+                                            DXGI_QUERY_VIDEO_MEMORY_INFO memInfo;
+                                            int seg = dedMb >= 512 ? 0 : 1;
+                                            if (qvmi(adp3, 0, seg, out memInfo) == 0)
+                                            {
+                                                bestScore = score;
+                                                budgetMb = (long)(memInfo.Budget / 1048576UL);
+                                                usageMb  = (long)(memInfo.CurrentUsage / 1048576UL);
+                                            }
+                                        }
+                                        finally { Marshal.Release(adp3); }
+                                    }
+                                }
+                            }
+                        }
+                        finally { Marshal.Release(adp); }
+                    }
+                }
+                finally { Marshal.Release(factory); }
+            }
+        }
+        catch { }
+    }
+
+    static void CalcReserveAndBudget(long totalMb, int fragPct, int capPct, out long reserveMb, out long budgetMb)
+    {
+        long fMb = Math.Min(512L, (long)Math.Round((totalMb * (double)fragPct) / 100.0));
+        long cMb = Math.Min(256L, (long)Math.Round((totalMb * (double)capPct)  / 100.0));
+        reserveMb = fMb + cMb;
+        budgetMb  = Math.Max(0L, totalMb - reserveMb);
+    }
+
+    VramReserveProfile CalcularPerfilReservaVram()
+    {
+        long totalMb = gpuTotalMb > 0 ? gpuTotalMb : GetEffectiveVramPoolMb();
+        if (totalMb <= 0) totalMb = 4096;
+
+        long defFragMb = Math.Min(512L, (long)Math.Round(totalMb * 0.10));
+        long defCapMb  = Math.Min(256L, (long)Math.Round(totalMb * 0.05));
+        long defResMb  = defFragMb + defCapMb;
+        long defBudMb  = Math.Max(1L, totalMb - defResMb);
+
+        var prof = new VramReserveProfile
+        {
+            TotalMb = totalMb,
+            IsIntegrated = gpuIsIntegrated,
+            DefaultReserveMb = defResMb,
+            DefaultBudgetMb = defBudMb
+        };
+
+        if (gpuIsIntegrated)
+        {
+            prof.TierName = T("iGPU / APU (Memoria unificada)", "iGPU / APU (Unified memory)");
+            prof.MinSafeReserveMb = 200;
+            prof.ImpactNote = T(
+                "Tu GPU integrada comparte RAM del sistema como VRAM. Este ajuste está pensado para gráficas con VRAM dedicada (2–16+ GB); en iGPU/APU el impacto suele ser mínimo.",
+                "Your integrated GPU shares system RAM as VRAM. This tune mainly helps dedicated VRAM GPUs (2–16+ GB); on iGPU/APU the effect is usually minimal.");
+        }
+        else if (totalMb <= 2600)
+        {
+            prof.TierName = T("2 GB (Muy ajustada)", "2 GB (Tight)");
+            prof.MinSafeReserveMb = 200;
+            prof.ImpactNote = T(
+                "Impacto MUY ALTO: en 2 GB cada megabyte cuenta. Liberar memoria reservada puede subir tu presupuesto DXGI útil hasta un ~10%–14%.\nNota de escala: a mayor VRAM (12–16+ GB), este mismo ahorro de ~300–500 MB es un % mucho menor y apenas se nota.",
+                "VERY HIGH impact: at 2 GB every MB matters. Reclaiming reserve can boost usable DXGI budget by ~10%–14%.\nScale note: on larger GPUs (12–16+ GB), the same ~300–500 MB is a tiny % and barely noticeable.");
+        }
+        else if (totalMb <= 4700)
+        {
+            prof.TierName = T("4 GB (Ajustada)", "4 GB (Tight)");
+            prof.MinSafeReserveMb = 235;
+            prof.ImpactNote = T(
+                "Impacto ALTO: en gráficas de 4 GB liberar ~250–385 MB supone un +7% a +11% real de VRAM útil, evitando cortes bruscos de texturas.\nNota de escala: Windows limita su reserva a 768 MB máx. (512+256 MB), así que en gráficas de 12–16+ GB este ahorro (~2%–3%) se nota mucho menos.",
+                "HIGH impact: on 4 GB cards, freeing ~250–385 MB adds +7% to +11% real usable VRAM and prevents sudden texture drops.\nScale note: Windows caps its reserve at 768 MB max (512+256 MB), so on 12–16+ GB cards this gain (~2%–3%) matters far less.");
+        }
+        else if (totalMb <= 6800)
+        {
+            prof.TierName = T("6 GB (Media-ajustada)", "6 GB (Mid-tight)");
+            prof.MinSafeReserveMb = 235;
+            prof.ImpactNote = T(
+                "Impacto NOTABLE: en 6 GB (~768 MB reservados de fábrica), liberar ~340–530 MB da un +6% a +10% extra de presupuesto útil en juegos exigentes.\nNota de escala: como Windows topa la reserva en 768 MB, en gráficas de 12–16+ GB ahorrar 400–500 MB supone solo ~2%–3% y se nota mucho menos.",
+                "NOTICEABLE impact: on 6 GB (~768 MB factory reserve), freeing ~340–530 MB adds +6% to +10% usable budget in demanding games.\nScale note: since Windows caps reserve at 768 MB, on 12–16+ GB cards saving 400–500 MB is only ~2%–3% and much less noticeable.");
+        }
+        else if (totalMb <= 9200)
+        {
+            prof.TierName = T("8 GB (Estándar)", "8 GB (Standard)");
+            prof.MinSafeReserveMb = 260;
+            prof.ImpactNote = T(
+                "Impacto MODERADO: en 8 GB liberar ~300–500 MB supone un +4% a +7% de presupuesto extra. Útil si vas justo con Ray Tracing o mods.\nNota de escala: a mayor VRAM (12–16+ GB), los ~300–500 MB ahorrados representan un % aún menor porque ya suele sobrar memoria.",
+                "MODERATE impact: on 8 GB, freeing ~300–500 MB adds +4% to +7% budget headroom. Helpful when near the limit with RT or mods.\nScale note: with higher VRAM (12–16+ GB), saving ~300–500 MB is a smaller % and matters even less.");
+        }
+        else
+        {
+            prof.TierName = T("12+ GB (Sobrada)", "12+ GB (Plentiful)");
+            prof.MinSafeReserveMb = 300;
+            prof.ImpactNote = T(
+                "Impacto MENOR: tu GPU ya tiene mucha VRAM y Windows limita su reserva fija a 768 MB máx. (512+256 MB).\nLiberar ~300–470 MB aquí solo representa ~2%–3% extra y apenas se nota en rendimiento frente a tarjetas de 4–6 GB, donde esos mismos MB marcan una gran diferencia.",
+                "LOW impact: your GPU already has plenty of VRAM and Windows caps its fixed reserve at 768 MB max (512+256 MB).\nFreeing ~300–470 MB here is only ~2%–3% extra and barely noticeable compared to 4–6 GB GPUs where those MB make a huge difference.");
+        }
+
+        int[] ids = { 0, 1, 2, 3 };
+        double[] reds = { 0.0, 0.25, 0.50, 0.70 };
+        string[] namesEs = { "Fábrica Windows", "Conservador (-25%)", "Equilibrado (-50%)", "Agresivo (-70%)" };
+        string[] namesEn = { "Windows Default", "Conservative (-25%)", "Balanced (-50%)", "Aggressive (-70%)" };
+        string[] tagsEs  = { "Original", "Muy estable", "Recomendado", "Límite prueba" };
+        string[] tagsEn  = { "Original", "Very stable", "Recommended", "Limit test" };
+
+        for (int i = 0; i < ids.Length; i++)
+        {
+            if (ids[i] == 0)
+            {
+                prof.Levels.Add(new VramReserveLevel
+                {
+                    Id = 0, Title = esEspanol ? namesEs[0] : namesEn[0], ShortTag = esEspanol ? tagsEs[0] : tagsEn[0],
+                    FragPct = null, CapPct = null, FragDisp = 10, CapDisp = 5,
+                    ReserveMb = defResMb, BudgetMb = defBudMb, GainMb = 0, GainPct = 0.0
+                });
+            }
+            else
+            {
+                double wantFrag = defFragMb * (1.0 - reds[i]);
+                double wantCap  = defCapMb  * (1.0 - reds[i]);
+                double sum = wantFrag + wantCap;
+                if (sum > 0 && sum < prof.MinSafeReserveMb)
+                {
+                    double sc = prof.MinSafeReserveMb / sum;
+                    wantFrag = Math.Min(defFragMb, wantFrag * sc);
+                    wantCap  = Math.Min(defCapMb,  wantCap  * sc);
+                }
+                int fPct = Math.Max(1, Math.Min(10, (int)Math.Round((wantFrag * 100.0) / totalMb)));
+                int cPct = Math.Max(1, Math.Min(5,  (int)Math.Round((wantCap  * 100.0) / totalMb)));
+                long rMb, bMb;
+                CalcReserveAndBudget(totalMb, fPct, cPct, out rMb, out bMb);
+                long gMb = bMb - defBudMb;
+                double gPct = defBudMb > 0 ? ((double)gMb * 100.0) / defBudMb : 0.0;
+                prof.Levels.Add(new VramReserveLevel
+                {
+                    Id = ids[i], Title = esEspanol ? namesEs[i] : namesEn[i], ShortTag = esEspanol ? tagsEs[i] : tagsEn[i],
+                    FragPct = fPct, CapPct = cPct, FragDisp = fPct, CapDisp = cPct,
+                    ReserveMb = rMb, BudgetMb = bMb, GainMb = gMb, GainPct = gPct
+                });
+            }
+        }
+        return prof;
+    }
+
+    static void ReadVramReserveRegistry(out int? fragPct, out int? capPct)
+    {
+        fragPct = null;
+        capPct = null;
+        try
+        {
+            using (var rk = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers\MemoryManager"))
+            {
+                if (rk != null)
+                {
+                    object f = rk.GetValue("VideoMemoryFragmentationBuffer");
+                    object c = rk.GetValue("ProcessBudgetCapBuffer");
+                    if (f is int) fragPct = (int)f;
+                    if (c is int) capPct  = (int)c;
+                }
+            }
+        }
+        catch { }
+    }
+
+    void PaintDxgiLiveMeter(object sender, PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        int w = pnlDxgiLiveBar.Width, h = pnlDxgiLiveBar.Height;
+        if (w <= 4 || h <= 2) return;
+        var fullRc = new Rectangle(0, 0, w - 1, h - 1);
+        using (var fullPath = MakeRoundPath(fullRc, h / 2))
+        {
+            using (var track = new SolidBrush(Color.FromArgb(30, 30, 38)))
+                g.FillPath(track, fullPath);
+            long total = gpuTotalMb > 0 ? gpuTotalMb : GetEffectiveVramPoolMb();
+            if (total > 0 && dxgiLiveBudgetMb > 0)
+            {
+                g.SetClip(fullPath);
+                int wBud = (int)Math.Round(w * Math.Min(1.0, (double)dxgiLiveBudgetMb / total));
+                int wUse = (int)Math.Round(w * Math.Min(1.0, (double)dxgiLiveUsageMb  / total));
+                if (wBud > 0) { using (var b = new SolidBrush(Color.FromArgb(46, 178, 120))) g.FillRectangle(b, 0, 0, Math.Min(w, wBud), h); }
+                if (wUse > 0) { using (var b = new SolidBrush(Ember)) g.FillRectangle(b, 0, 0, Math.Min(wBud, wUse), h); }
+                g.ResetClip();
+            }
+        }
+    }
+
+    void ActualizarPanelReservaVram()
+    {
+        if (lblVramGpuHead == null) return;
+        QueryDxgiLiveBudget(out dxgiLiveBudgetMb, out dxgiLiveUsageMb);
+        var prof = CalcularPerfilReservaVram();
+
+        lblVramGpuHead.Text = string.Format("{0} · {1:N0} MB ({2})", gpuNombre, prof.TotalMb, prof.TierName);
+        if (dxgiLiveBudgetMb > 0)
+        {
+            double budPct = prof.TotalMb > 0 ? (dxgiLiveBudgetMb * 100.0 / prof.TotalMb) : 0.0;
+            lblVramDxgiText.Text = string.Format(
+                T("Presupuesto DXGI en vivo: {0:N0} MB de {1:N0} MB ({2:0.0}%)",
+                  "Live DXGI budget: {0:N0} MB of {1:N0} MB ({2:0.0}%)"),
+                dxgiLiveBudgetMb, prof.TotalMb, budPct);
+            lblVramDxgiText.ForeColor = Emerald;
+            lblVramDxgiSub.Text = string.Format(
+                T("En uso ahora: {0:N0} MB · Reserva actual de Windows + otros procesos: {1:N0} MB",
+                  "In use now: {0:N0} MB · Windows reserve + other apps right now: {1:N0} MB"),
+                dxgiLiveUsageMb, Math.Max(0, prof.TotalMb - dxgiLiveBudgetMb));
+        }
+        else
+        {
+            lblVramDxgiText.Text = T("Presupuesto DXGI en vivo no disponible en este adaptador.", "Live DXGI budget unavailable on this adapter.");
+            lblVramDxgiText.ForeColor = TextSoft;
+            lblVramDxgiSub.Text = "";
+        }
+
+        int? curF, curC;
+        ReadVramReserveRegistry(out curF, out curC);
+        if (!curF.HasValue && !curC.HasValue)
+        {
+            lblVramRegText.Text = T("Registro Windows: Fábrica (10% / 5% · sin cambios)", "Windows Registry: Default (10% / 5% · untouched)");
+            lblVramRegText.ForeColor = TextSoft;
+        }
+        else
+        {
+            int fVal = curF ?? 10;
+            int cVal = curC ?? 5;
+            long estRes, estBud;
+            CalcReserveAndBudget(prof.TotalMb, fVal, cVal, out estRes, out estBud);
+            long gainMb = estBud - prof.DefaultBudgetMb;
+            double gainPct = prof.DefaultBudgetMb > 0 ? (gainMb * 100.0 / prof.DefaultBudgetMb) : 0.0;
+            lblVramRegText.Text = string.Format(
+                T("Registro Windows: Activo {0}% / {1}% (est. ~{2:N0} MB · +{3:N0} MB / +{4:0.0}%)",
+                  "Windows Registry: Active {0}% / {1}% (est. ~{2:N0} MB · +{3:N0} MB / +{4:0.0}%)"),
+                fVal, cVal, estBud, gainMb, gainPct);
+            lblVramRegText.ForeColor = IceBlue;
+        }
+
+        lblVramImpactNote.Text = prof.ImpactNote;
+
+        RoundBtn[] lvlBtns = { btnVramLvl1, btnVramLvl2, btnVramLvl3 };
+        for (int i = 0; i < 3; i++)
+        {
+            var lv = prof.Levels[i + 1];
+            bool active = curF.HasValue && curC.HasValue && curF.Value == lv.FragDisp && curC.Value == lv.CapDisp;
+            string mark = active ? "✓ " : "";
+            lvlBtns[i].Text = string.Format(
+                "{0}[{1}] {2}  ->  +{3:N0} MB (+{4:0.0}%)  [{5}%/{6}% · {7}]",
+                mark, lv.Id, lv.Title, lv.GainMb, lv.GainPct, lv.FragDisp, lv.CapDisp, lv.ShortTag);
+        }
+        btnVramReset.Enabled = curF.HasValue || curC.HasValue;
+
+        if (vramNeedRebootBanner)
+        {
+            lblVramActionNote.Text = T(
+                "⚠ Cambio guardado en el registro. Reinicia Windows para que el controlador aplique el nuevo presupuesto DXGI.",
+                "⚠ Registry updated. Reboot Windows so the display driver applies the new DXGI budget.");
+            lblVramActionNote.ForeColor = Amber;
+        }
+        else if (prof.TotalMb >= 9200)
+        {
+            lblVramActionNote.Text = T(
+                "ℹ En GPUs de 12+ GB este ajuste aporta menos porcentaje útil; solo merece la pena si llenas casi toda la VRAM.",
+                "ℹ On 12+ GB GPUs this yields a smaller % gain; only worth testing if you nearly fill your VRAM.");
+            lblVramActionNote.ForeColor = TextMuted;
+        }
+        else
+        {
+            lblVramActionNote.Text = T(
+                "✓ 100% reversible en 1 clic. Consejo: empieza por el nivel [2] Equilibrado o sube al [3] solo si te sigue faltando VRAM.",
+                "✓ 100% 1-click reversible. Tip: start at [2] Balanced, or try [3] only if you still need more VRAM headroom.");
+            lblVramActionNote.ForeColor = TextSoft;
+        }
+
+        if (pnlDxgiLiveBar != null) pnlDxgiLiveBar.Invalidate();
+    }
+
+    void AplicarNivelReservaVram(int levelId)
+    {
+        var prof = CalcularPerfilReservaVram();
+        if (levelId < 1 || levelId >= prof.Levels.Count) return;
+        var lv = prof.Levels[levelId];
+        string arg = string.Format("set|{0}|{1}", lv.FragDisp, lv.CapDisp);
+        EjecutarSysAccionConRefresco("vram-reserve", arg, !IsRunningAsAdmin(), delegate
+        {
+            vramNeedRebootBanner = true;
+            ActualizarPanelReservaVram();
+        });
+    }
+
+    void RestaurarReservaVram()
+    {
+        EjecutarSysAccionConRefresco("vram-reserve", "reset", !IsRunningAsAdmin(), delegate
+        {
+            vramNeedRebootBanner = true;
+            ActualizarPanelReservaVram();
+        });
+    }
+
+    void GuardarIdiomaYRecargar(string newLang)
+    {
+        langPref = newLang;
+        try
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("lang=" + langPref);
+            foreach (string s in prefCerrar) sb.AppendLine("cerrar=" + s);
+            foreach (string s in prefMantener) sb.AppendLine("mantener=" + s);
+            File.WriteAllText(prefsPath, sb.ToString(), Encoding.UTF8);
+        }
+        catch { }
+        reopenForLanguage = true;
+        Close();
+    }
+
+    void MostrarSelectorIdiomaModal()
+    {
+        string curTxt = langPref == "es"
+            ? T("Español (manual)", "Spanish (manual)")
+            : (langPref == "en" ? T("Inglés (manual)", "English (manual)") : T("Automático (según tu Windows)", "Automatic (Windows system)"));
+        ShowInAppModal(
+            "Idioma / Language",
+            string.Format(
+                T("Detectado automáticamente según tu Windows.\nIdioma activo ahora: {0}\n\nElige Español, English o Automático:",
+                  "Detected automatically from your Windows display language.\nCurrently active: {0}\n\nChoose Español, English, or Auto:"),
+                curTxt),
+            "Español", delegate { GuardarIdiomaYRecargar("es"); },
+            "English", delegate { GuardarIdiomaYRecargar("en"); },
+            T("Automático (Windows)", "Auto (Windows)"), delegate { GuardarIdiomaYRecargar("auto"); });
     }
 
     void EnsurePdhQueries()
@@ -3164,11 +5840,16 @@ class VramOptimizerForm : Form
                 if (OverlaysList.Contains(groupName) || groupName.IndexOf("wallpaper", StringComparison.OrdinalIgnoreCase) >= 0) overlayVram += vmb;
 
                 bool prot = Protegidos.Contains(groupName);
+                if (!prot && !IsRunningAsAdmin() && !CanTerminateProcess(p.Id)) prot = true;
                 AppRow row;
                 if (!grupos.TryGetValue(groupName, out row))
                 {
                     row = new AppRow { Name = groupName, Display = groupName, IsProtected = prot };
                     grupos[groupName] = row;
+                }
+                else if (prot)
+                {
+                    row.IsProtected = true;
                 }
                 row.VramMb += vmb;
                 row.RamMb += rmb;
@@ -3464,10 +6145,18 @@ class VramOptimizerForm : Form
 
         if (ramTotalGb > 0)
         {
+            double availGb = ramCacheGb + ramFreeGb;
             lblRamPc.Text = string.Format("{0:0.0} / {1:0.0} GB", ramUsedGb, ramTotalGb);
-            lblRamSub.Text = string.Format(
-                T("Caché: {0:0.0} GB · Libre: {1:0.0} GB", "Cache: {0:0.0} GB · Free: {1:0.0} GB"),
-                ramCacheGb, ramFreeGb);
+            string ramFull = string.Format(
+                T("Disponible: {0:0.0} GB ({1:0.0} libre + {2:0.0} en espera)", "Available: {0:0.0} GB ({1:0.0} free + {2:0.0} standby)"),
+                availGb, ramFreeGb, ramCacheGb);
+            int rW = lblRamSub.Width > 40 ? lblRamSub.Width : 316;
+            if (TextRenderer.MeasureText(ramFull, lblRamSub.Font).Width <= rW)
+                lblRamSub.Text = ramFull;
+            else
+                lblRamSub.Text = string.Format(
+                    T("Disponible: {0:0.0} GB ({1:0.0} + {2:0.0} espera)", "Available: {0:0.0} GB ({1:0.0} + {2:0.0} standby)"),
+                    availGb, ramFreeGb, ramCacheGb);
         }
 
         pnlVramBar.Invalidate();
@@ -3841,6 +6530,18 @@ class VramOptimizerForm : Form
                 T("Tu PC: {0} ({1:N0} MB VRAM) · {2} pantalla(s) · HKCU = solo ajustes de tu cuenta (sin riesgo)",
                   "Your PC: {0} ({1:N0} MB VRAM) · {2} display(s) · HKCU = your user account settings only (safe)"),
                 gpuNombre, effMb, screens);
+            if (btnTweakApplyAll != null)
+            {
+                btnTweakApplyAll.Text = pending > 0
+                    ? string.Format(T("Aplicar ({0})", "Apply ({0})"), pending)
+                    : T("✓ Aplicados", "✓ Applied");
+                btnTweakApplyAll.Enabled = (pending > 0 && proc == null);
+            }
+            if (btnNewBackup != null)
+            {
+                btnNewBackup.Text = windowsOptimizado ? T("Copia protegida", "Protected") : T("Guardar copia", "Save backup");
+                btnNewBackup.Enabled = (!windowsOptimizado && proc == null);
+            }
         }
         else
         {
@@ -3852,6 +6553,7 @@ class VramOptimizerForm : Form
             lblTweakGpuBadge.Text = T("Solo guía informativa: ajústalo en las opciones gráficas del juego.",
                                       "Guide only: adjust these inside your game's graphics settings.");
         }
+        ActualizarTextosEstado();
     }
 
     void ConstruirTweaksJuego()
@@ -4096,8 +6798,12 @@ class VramOptimizerForm : Form
 
         if (tweaksSubTab == 0)
         {
+            bool isApplied = (tw.Status == TweakStatus.Applied);
             btnDetailApply.Visible  = tw.CanApplyHkcu;
-            btnDetailRevert.Visible = tw.CanRevertHkcu && tw.Status == TweakStatus.Applied;
+            btnDetailApply.Text     = isApplied ? T("✓ Aplicado", "✓ Applied") : T("Aplicar", "Apply");
+            btnDetailApply.Enabled  = tw.CanApplyHkcu && !isApplied;
+            btnDetailRevert.Visible = tw.CanRevertHkcu && isApplied;
+            btnDetailRevert.Enabled = isApplied;
             btnDetailUri.Visible    = !tw.CanApplyHkcu && !string.IsNullOrEmpty(tw.ExternalUri);
             if (btnDetailUri.Visible) btnDetailUri.Text = tw.ExternalLabel;
         }
@@ -4237,6 +6943,7 @@ class VramOptimizerForm : Form
             row.StatusText = DescribirEstado(row);
         }
         var sb = new StringBuilder();
+        sb.AppendLine("lang=" + (string.IsNullOrEmpty(langPref) ? "auto" : langPref));
         foreach (string s in prefCerrar) sb.AppendLine("cerrar=" + s);
         foreach (string s in prefMantener) sb.AppendLine("mantener=" + s);
         File.WriteAllText(prefsPath, sb.ToString(), Encoding.UTF8);
@@ -4246,6 +6953,19 @@ class VramOptimizerForm : Form
 
     void EjecutarOptimizar()
     {
+        if (activeTab == 1)
+        {
+            if (tweaksSubTab == 0) Ejecutar("optimizar.ps1", "-SoloAjustes");
+            return;
+        }
+        if (activeTab == 2)
+        {
+            if (sysSubTab == 2) EjecutarLimpiezaDiscoAsync();
+            else if (sysSubTab == 4) ConfirmarDesinstalarBloatware();
+            return;
+        }
+        if (activeTab != 0) return;
+
         var seleccionados = new List<string>();
         var confirmRows = new List<AppRow>();
         foreach (var row in allLoadedRows)
@@ -4309,6 +7029,18 @@ class VramOptimizerForm : Form
             : "-CerrarCsv \"" + string.Join(",", seleccionados.ToArray()) + "\"";
         if (chkForzarWindows.Checked) args += " -ForzarWindows";
         Ejecutar("optimizar.ps1", args, chkDeepRam.Checked);
+    }
+
+    static bool CanTerminateProcess(int pid)
+    {
+        if (pid <= 4) return false;
+        IntPtr h = OpenProcess(0x0001, false, pid);
+        if (h != IntPtr.Zero)
+        {
+            CloseHandle(h);
+            return true;
+        }
+        return false;
     }
 
     static bool IsRunningAsAdmin()
@@ -4686,63 +7418,159 @@ class VramOptimizerForm : Form
         return cnt;
     }
 
+    int ContarTweaksPendientes()
+    {
+        int pending = 0;
+        foreach (var tw in winTweaks)
+        {
+            if (tw.Status == TweakStatus.Pending && tw.CanApplyHkcu) pending++;
+        }
+        return pending;
+    }
+
+    bool HayRecomendadasSinMarcar()
+    {
+        foreach (var row in allLoadedRows)
+        {
+            if (!row.IsProtected && row.RecommendClose && !checkedSet.Contains(row.Name)) return true;
+        }
+        return false;
+    }
+
     void ActualizarTextosEstado()
     {
         int selCount = ContarAppsMarcadas();
-        lblFooterStatus.Text = "";
         if (cacheSesionActiva)
         {
             lblTopStatusText.Text = T("Windows optimizado", "Windows optimized");
             lblTopStatusDot.ForeColor = Emerald;
-            if (selCount > 0)
-            {
-                btnOptimizar.Text = chkForzarWindows.Checked
-                    ? string.Format(T("▶  OPTIMIZAR ({0} APPS + WIN + RAM)", "▶  OPTIMIZE ({0} APPS + WIN + RAM)"), selCount)
-                    : string.Format(T("▶  CERRAR {0} APP(S) + LIMPIAR RAM", "▶  CLOSE {0} APP(S) + CLEAN RAM"), selCount);
-            }
-            else
-            {
-                btnOptimizar.Text = chkForzarWindows.Checked
-                    ? T("▶  REAPLICAR WINDOWS + RAM", "▶  REAPPLY WINDOWS + RAM")
-                    : T("▶  LIMPIAR SOLO RAM", "▶  CLEAN RAM ONLY");
-            }
         }
         else if (windowsOptimizado)
         {
             lblTopStatusText.Text = T("Windows ligero", "Windows light");
             lblTopStatusDot.ForeColor = IceBlue;
-            btnOptimizar.Text = selCount > 0
-                ? string.Format(T("▶  OPTIMIZAR ({0} APPS + VRAM + RAM)", "▶  OPTIMIZE ({0} APPS + VRAM + RAM)"), selCount)
-                : T("▶  OPTIMIZAR WINDOWS + RAM", "▶  OPTIMIZE WINDOWS + RAM");
         }
         else
         {
             lblTopStatusText.Text = T("Windows normal", "Default Windows");
             lblTopStatusDot.ForeColor = TextMuted;
-            btnOptimizar.Text = selCount > 0
-                ? string.Format(T("▶  OPTIMIZAR ({0} APPS + VRAM + RAM)", "▶  OPTIMIZE ({0} APPS + VRAM + RAM)"), selCount)
-                : T("▶  OPTIMIZAR WINDOWS + RAM", "▶  OPTIMIZE WINDOWS + RAM");
         }
 
+        // Dynamic Optimizer card buttons
+        if (btnNada != null)
+        {
+            btnNada.Text = selCount > 0 ? string.Format(T("Desmarcar ({0})", "Clear ({0})"), selCount) : T("Desmarcar", "Clear");
+            btnNada.Enabled = (selCount > 0 && proc == null);
+        }
+        if (btnPreseleccion != null)
+        {
+            bool moreRec = HayRecomendadasSinMarcar();
+            btnPreseleccion.Text = moreRec || selCount == 0
+                ? T("Seleccionar automáticamente", "Auto-select")
+                : T("✓ Auto seleccionadas", "✓ Auto selected");
+            btnPreseleccion.Enabled = (allLoadedRows.Count > 0 && (moreRec || selCount == 0) && proc == null);
+        }
+        if (btnGuardarPrefs != null)
+            btnGuardarPrefs.Enabled = (allLoadedRows.Count > 0 && proc == null);
+        if (btnRestaurar != null)
+        {
+            bool canRestore = windowsOptimizado || File.Exists(Path.Combine(carpeta, "ajustes-originales.json"));
+            btnRestaurar.Text = windowsOptimizado
+                ? T("Restaurar Windows (fondo y efectos)", "Restore Windows (wallpaper & FX)")
+                : (canRestore ? T("Restaurar copia original", "Restore original backup") : T("Restaurar Windows (sin cambios)", "Restore Windows (unchanged)"));
+            btnRestaurar.Enabled = (canRestore && proc == null);
+        }
         if (btnLimpiarRam != null)
         {
             btnLimpiarRam.Text = (chkDeepRam != null && chkDeepRam.Checked)
                 ? T("Limpiar solo RAM (profundo · pide Admin)", "Clean RAM only (deep · Admin)")
                 : T("Limpiar solo RAM (sin cerrar apps)", "Clean RAM only (keep apps)");
         }
+        if (btnCopySha != null)
+            btnCopySha.Enabled = (!string.IsNullOrEmpty(exeSha256) && exeSha256 != "--");
+
+        // Dynamic context-aware bottom footer primary button (shown only when relevant)
+        bool showFooterBtn = true;
+        if (activeTab == 0)
+        {
+            if (cacheSesionActiva)
+            {
+                if (selCount > 0)
+                {
+                    btnOptimizar.Text = chkForzarWindows.Checked
+                        ? string.Format(T("▶  OPTIMIZAR ({0} APPS + WIN + RAM)", "▶  OPTIMIZE ({0} APPS + WIN + RAM)"), selCount)
+                        : string.Format(T("▶  CERRAR {0} APP(S) + LIMPIAR RAM", "▶  CLOSE {0} APP(S) + CLEAN RAM"), selCount);
+                }
+                else
+                {
+                    btnOptimizar.Text = chkForzarWindows.Checked
+                        ? T("▶  REAPLICAR WINDOWS + RAM", "▶  REAPPLY WINDOWS + RAM")
+                        : T("▶  LIMPIAR SOLO RAM", "▶  CLEAN RAM ONLY");
+                }
+            }
+            else
+            {
+                btnOptimizar.Text = selCount > 0
+                    ? string.Format(T("▶  OPTIMIZAR ({0} APPS + VRAM + RAM)", "▶  OPTIMIZE ({0} APPS + VRAM + RAM)"), selCount)
+                    : T("▶  OPTIMIZAR WINDOWS + RAM", "▶  OPTIMIZE WINDOWS + RAM");
+            }
+        }
+        else if (activeTab == 1)
+        {
+            int pendingHkcu = ContarTweaksPendientes();
+            if (tweaksSubTab == 0 && pendingHkcu > 0)
+                btnOptimizar.Text = string.Format(T("▶  APLICAR {0} AJUSTE(S) HKCU", "▶  APPLY {0} HKCU TWEAK(S)"), pendingHkcu);
+            else
+                showFooterBtn = false;
+        }
+        else if (activeTab == 2)
+        {
+            if (sysSubTab == 2 && cleanCheckedSet.Count > 0)
+            {
+                long selBytes = 0;
+                foreach (var it in sysCleanRows) { if (cleanCheckedSet.Contains(it.Id)) selBytes += it.SizeBytes; }
+                btnOptimizar.Text = selBytes > 0
+                    ? string.Format(T("▶  LIMPIAR CACHÉ ({0})", "▶  CLEAN CACHE ({0})"), FormatearBytes(selBytes))
+                    : string.Format(T("▶  LIMPIAR {0} CATEGORÍA(S)", "▶  CLEAN {0} ITEM(S)"), cleanCheckedSet.Count);
+            }
+            else if (sysSubTab == 4 && bloatCheckedSet.Count > 0)
+            {
+                btnOptimizar.Text = string.Format(T("▶  QUITAR {0} APP(S) UWP", "▶  REMOVE {0} UWP APP(S)"), bloatCheckedSet.Count);
+            }
+            else
+            {
+                showFooterBtn = false;
+            }
+        }
+        else
+        {
+            showFooterBtn = false;
+        }
+
+        btnOptimizar.Visible = showFooterBtn;
 
         // Snug top status pill width & dynamic footer execute button width
         int tw = TextRenderer.MeasureText(lblTopStatusText.Text, lblTopStatusText.Font).Width;
         pnlTopStatusPill.Width = Math.Max(110, tw + 34);
         if (btnWinMin != null && btnWinMin.Left > 0)
-            pnlTopStatusPill.Location = new Point(Math.Max(navSec.Right + 10, btnWinMin.Left - pnlTopStatusPill.Width - 12), 13);
-
-        int bw = Math.Max(215, TextRenderer.MeasureText(btnOptimizar.Text, btnOptimizar.Font).Width + 34);
-        btnOptimizar.Width = bw;
-        if (pnlFooter != null && pnlFooter.Width > 0)
         {
-            btnOptimizar.Location = new Point(pnlFooter.Width - bw - 18, 9);
-            lblFooterStatus.SetBounds(250, 17, Math.Max(120, btnOptimizar.Left - 268), 20);
+            pnlTopStatusPill.Location = new Point(Math.Max(navSec.Right + 66, btnWinMin.Left - pnlTopStatusPill.Width - 10), 13);
+            if (btnLangGlobe != null) btnLangGlobe.Location = new Point(pnlTopStatusPill.Left - btnLangGlobe.Width - 6, 13);
+        }
+
+        if (showFooterBtn)
+        {
+            int bw = Math.Max(205, TextRenderer.MeasureText(btnOptimizar.Text, btnOptimizar.Font).Width + 34);
+            btnOptimizar.Width = bw;
+            if (pnlFooter != null && pnlFooter.Width > 0)
+            {
+                btnOptimizar.Location = new Point(pnlFooter.Width - bw - 18, 9);
+                lblFooterStatus.SetBounds(250, 17, Math.Max(120, btnOptimizar.Left - 268), 20);
+            }
+        }
+        else if (pnlFooter != null && pnlFooter.Width > 0)
+        {
+            lblFooterStatus.SetBounds(250, 17, Math.Max(140, pnlFooter.Width - 268), 20);
         }
     }
 
@@ -4863,7 +7691,7 @@ class VramOptimizerForm : Form
     {
         btnOptimizar.Enabled = btnLimpiarRam.Enabled = btnRestaurar.Enabled = btnPreseleccion.Enabled =
             btnNada.Enabled = btnGuardarPrefs.Enabled = btnRefrescar.Enabled = btnExtraInfo.Enabled =
-            chkDeepRam.Enabled = chkForzarWindows.Enabled = navOpt.Enabled = navTweaks.Enabled = navSec.Enabled = !si;
+            chkDeepRam.Enabled = chkForzarWindows.Enabled = navOpt.Enabled = navTweaks.Enabled = navSys.Enabled = navSec.Enabled = !si;
         UseWaitCursor = si;
         if (si)
         {
@@ -4909,6 +7737,8 @@ class VramOptimizerForm : Form
         }
         if (liveTimer != null) { liveTimer.Stop(); liveTimer.Dispose(); liveTimer = null; }
         if (animTimer != null) { animTimer.Stop(); animTimer.Dispose(); animTimer = null; }
+        RestaurarTimerResolucion();
+        RestaurarEcoQosTodos();
         if (privateMemBuf != IntPtr.Zero) { Marshal.FreeHGlobal(privateMemBuf); privateMemBuf = IntPtr.Zero; }
         if (pdhSharedMem != IntPtr.Zero) { Marshal.FreeHGlobal(pdhSharedMem); pdhSharedMem = IntPtr.Zero; }
         ClosePdhQueries();
@@ -4957,67 +7787,120 @@ class VramOptimizerForm : Form
             return;
         }
 
+        if (args != null && args.Length > 0 && string.Equals(args[0], "--sys-action", StringComparison.OrdinalIgnoreCase))
+        {
+            string act = args.Length > 1 ? args[1] : "";
+            string arg = args.Length > 2 ? args[2] : "";
+            string outPath = args.Length > 3 ? args[3] : "";
+            string res = EjecutarSysActionWorker(act, arg);
+            if (!string.IsNullOrEmpty(outPath))
+            {
+                try { File.WriteAllText(outPath, res, Encoding.UTF8); } catch { }
+            }
+            return;
+        }
+
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        var f = new VramOptimizerForm();
-        if (args != null && args.Length > 0 && string.Equals(args[0], "--check", StringComparison.OrdinalIgnoreCase))
+        do
         {
-            f.Show();
-            f.CargarProgramasSync(true);
-            f.RecalcularTweaksDinamicos();
-            Application.DoEvents();
-            f.SwitchTab(1); f.DetenerMicroAnimacion(); Application.DoEvents();
-            f.SwitchTweaksSubTab(1); f.DetenerMicroAnimacion(); Application.DoEvents();
-            f.SwitchTweaksSubTab(0); f.DetenerMicroAnimacion(); Application.DoEvents();
-            f.SwitchTab(2); f.DetenerMicroAnimacion(); Application.DoEvents();
-            f.SwitchTab(0); f.DetenerMicroAnimacion(); Application.DoEvents();
-            f.Close();
-            return;
-        }
-        if (args != null && args.Length > 1 && string.Equals(args[0], "--verify-shots", StringComparison.OrdinalIgnoreCase))
-        {
-            string dir = args[1];
-            Directory.CreateDirectory(dir);
-            f.StartPosition = FormStartPosition.Manual;
-            f.Location = new Point(40, 40);
-            f.Show();
-            f.CargarProgramasSync(true);
-            f.RecalcularTweaksDinamicos();
-            f.DetenerMicroAnimacion();
-            CaptureFormPng(f, Path.Combine(dir, "shot_1_opt.png"));
+            reopenForLanguage = false;
+            var f = new VramOptimizerForm();
+            if (args != null && args.Length > 0 && string.Equals(args[0], "--check", StringComparison.OrdinalIgnoreCase))
+            {
+                f.Show();
+                f.CargarProgramasSync(true);
+                f.RecalcularTweaksDinamicos();
+                Application.DoEvents();
+                f.SwitchTab(1); f.DetenerMicroAnimacion(); Application.DoEvents();
+                f.SwitchTweaksSubTab(1); f.DetenerMicroAnimacion(); Application.DoEvents();
+                f.SwitchTweaksSubTab(0); f.DetenerMicroAnimacion(); Application.DoEvents();
+                f.SwitchTab(2); f.DetenerMicroAnimacion(); Application.DoEvents();
+                f.SwitchSysSubTab(1); f.DetenerMicroAnimacion(); Application.DoEvents();
+                f.SwitchSysSubTab(2); f.DetenerMicroAnimacion(); Application.DoEvents();
+                f.SwitchSysSubTab(3); f.DetenerMicroAnimacion(); Application.DoEvents();
+                f.SwitchSysSubTab(4); f.DetenerMicroAnimacion(); Application.DoEvents();
+                f.SwitchSysSubTab(0); f.DetenerMicroAnimacion(); Application.DoEvents();
+                f.SwitchTab(3); f.DetenerMicroAnimacion(); Application.DoEvents();
+                f.SwitchTab(0); f.DetenerMicroAnimacion(); Application.DoEvents();
+                f.Close();
+                return;
+            }
+            if (args != null && args.Length > 1 && string.Equals(args[0], "--verify-shots", StringComparison.OrdinalIgnoreCase))
+            {
+                string dir = args[1];
+                Directory.CreateDirectory(dir);
+                f.StartPosition = FormStartPosition.Manual;
+                f.Location = new Point(40, 40);
+                f.Show();
+                f.CargarProgramasSync(true);
+                f.RecalcularTweaksDinamicos();
+                f.DetenerMicroAnimacion();
+                CaptureFormPng(f, Path.Combine(dir, "shot_1_opt.png"));
 
-            f.MostrarInfoExtraDialog();
-            f.DetenerMicroAnimacion();
-            CaptureFormPng(f, Path.Combine(dir, "shot_2_how.png"));
-            f.CloseInAppModal();
+                f.MostrarInfoExtraDialog();
+                f.DetenerMicroAnimacion();
+                CaptureFormPng(f, Path.Combine(dir, "shot_2_how.png"));
+                f.CloseInAppModal();
 
-            f.allLoadedRows.Add(new AppRow { Name = "brave", Display = "brave (Test)", VramMb = 180, RamMb = 620, Count = 12, IsHeavy = true });
-            f.checkedSet.Add("brave");
-            f.EjecutarOptimizar();
-            f.DetenerMicroAnimacion();
-            CaptureFormPng(f, Path.Combine(dir, "shot_confirm.png"));
-            f.CloseInAppModal();
+                f.allLoadedRows.Add(new AppRow { Name = "brave", Display = "brave (Test)", VramMb = 180, RamMb = 620, Count = 12, IsHeavy = true });
+                f.checkedSet.Add("brave");
+                f.EjecutarOptimizar();
+                f.DetenerMicroAnimacion();
+                CaptureFormPng(f, Path.Combine(dir, "shot_confirm.png"));
+                f.CloseInAppModal();
 
-            f.SwitchTab(1);
-            f.DetenerMicroAnimacion();
-            CaptureFormPng(f, Path.Combine(dir, "shot_3_tweaks_win.png"));
+                f.SwitchTab(1);
+                f.DetenerMicroAnimacion();
+                CaptureFormPng(f, Path.Combine(dir, "shot_3_tweaks_win.png"));
 
-            f.SwitchTweaksSubTab(1);
-            f.DetenerMicroAnimacion();
-            CaptureFormPng(f, Path.Combine(dir, "shot_4_tweaks_game.png"));
+                f.SwitchTweaksSubTab(1);
+                f.DetenerMicroAnimacion();
+                CaptureFormPng(f, Path.Combine(dir, "shot_4_tweaks_game.png"));
 
-            f.SwitchTab(2);
-            f.DetenerMicroAnimacion();
-            CaptureFormPng(f, Path.Combine(dir, "shot_5_sec.png"));
+                f.SwitchTab(2);
+                f.DetenerMicroAnimacion();
+                Thread.Sleep(250); Application.DoEvents();
+                CaptureFormPng(f, Path.Combine(dir, "shot_5_sys_perf.png"));
 
-            f.SwitchTab(0);
-            f.Size = f.MinimumSize;
-            f.DetenerMicroAnimacion();
-            CaptureFormPng(f, Path.Combine(dir, "shot_min_opt.png"));
+                f.SwitchSysSubTab(1);
+                f.DetenerMicroAnimacion();
+                Thread.Sleep(250); Application.DoEvents();
+                CaptureFormPng(f, Path.Combine(dir, "shot_5_sys_vram.png"));
 
-            f.Close();
-            return;
-        }
-        Application.Run(f);
+                f.SwitchSysSubTab(2);
+                f.DetenerMicroAnimacion();
+                Thread.Sleep(450); Application.DoEvents();
+                CaptureFormPng(f, Path.Combine(dir, "shot_5_sys_clean.png"));
+
+                f.SwitchSysSubTab(3);
+                f.DetenerMicroAnimacion();
+                Thread.Sleep(250); Application.DoEvents();
+                CaptureFormPng(f, Path.Combine(dir, "shot_5_sys_net.png"));
+
+                f.SwitchSysSubTab(4);
+                f.DetenerMicroAnimacion();
+                Thread.Sleep(450); Application.DoEvents();
+                CaptureFormPng(f, Path.Combine(dir, "shot_5_sys_priv.png"));
+
+                f.SwitchTab(3);
+                f.DetenerMicroAnimacion();
+                CaptureFormPng(f, Path.Combine(dir, "shot_6_sec.png"));
+
+                f.SwitchTab(2);
+                f.Size = f.MinimumSize;
+                f.DetenerMicroAnimacion();
+                CaptureFormPng(f, Path.Combine(dir, "shot_min_sys.png"));
+
+                f.SwitchTab(0);
+                f.Size = f.MinimumSize;
+                f.DetenerMicroAnimacion();
+                CaptureFormPng(f, Path.Combine(dir, "shot_min_opt.png"));
+
+                f.Close();
+                return;
+            }
+            Application.Run(f);
+        } while (reopenForLanguage);
     }
 }

@@ -1,4 +1,4 @@
-﻿# VRAM Optimizer by cloyen_ — Restore original Windows settings from ajustes-originales.json
+﻿# VRAM & RAM Optimizer by cloyenn (GPL-3.0) — Restore original Windows settings from ajustes-originales.json
 # and clear the session cache so Windows returns cleanly to normal.
 param([switch]$Forzar)
 

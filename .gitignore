@@ -3,9 +3,12 @@ ajustes-originales.json
 fondo-original.*
 estado-sesion.json
 preferencias-programas.json
+arranque-pausado.txt
+ArranquePausado/
 
 # Build / release outputs & OS clutter
 release/
+logs/
 *.lnk
 *.log
 *.bak

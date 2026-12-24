@@ -1,6 +1,6 @@
 # Compiles "VRAM Optimizer.exe" from fuente\VramOptimizer.cs using Windows' built-in .NET 4 C# compiler.
 # Generates the modern 'Vr' icon and optionally creates a Desktop shortcut.
-param([switch]$NoShortcut)
+param([switch]$NoShortcut, [string]$OutExe = "")
 
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot -Parent
@@ -10,7 +10,7 @@ if (-not (Test-Path -LiteralPath $csc)) {
 }
 
 $ico = Join-Path $PSScriptRoot 'icono.ico'
-$exe = Join-Path $raiz 'VRAM Optimizer.exe'
+$exe = if ([string]::IsNullOrWhiteSpace($OutExe)) { Join-Path $raiz 'VRAM Optimizer.exe' } else { $OutExe }
 
 Add-Type -AssemblyName System.Drawing
 function New-EmberIconPng([int]$s) {
@@ -86,7 +86,7 @@ foreach ($b in $pngs) { $w.Write([byte[]]$b) }
 [IO.File]::WriteAllBytes($ico, $ms.ToArray())
 
 & $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/win32icon:$ico" "/out:$exe" `
-    /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll (Join-Path $PSScriptRoot 'VramOptimizer.cs')
+    /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Core.dll (Join-Path $PSScriptRoot 'VramOptimizer.cs')
 if ($LASTEXITCODE -ne 0) { throw "No se pudo compilar VramOptimizer.cs." }
 Write-Host "Compilado: $exe"
 

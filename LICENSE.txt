@@ -1,29 +1,26 @@
-VRAM & RAM Optimizer by cloyenn — Source-Available Proprietary License
-Copyright (c) 2026 cloyenn. All Rights Reserved.
+VRAM & RAM Optimizer by cloyenn
+Copyright (C) 2026 cloyenn
+SPDX-License-Identifier: GPL-3.0-or-later
 
-This Software (including all source code, scripts, icons, documentation, and compiled binaries) is NOT open-source software and is NOT licensed under MIT, GPL, Apache, or any OSI-approved license. All rights not expressly granted below are strictly reserved by cloyenn ("Author").
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
 
-1. GRANT OF RIGHTS (FREE PERSONAL USE & READ-ONLY AUDIT ONLY)
-Subject to strict compliance with all terms of this License, the Author grants you a free, revocable, non-exclusive, non-transferable, non-sublicensable license solely to:
-  (a) Download, install, and execute the official unmodified Software free of charge on your own personal computer(s) for personal, non-commercial use; and
-  (b) Read and inspect the published source code solely to verify its security, audit its behavior, or compile a private unmodified copy strictly for your own personal use.
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
-2. STRICT RESTRICTIONS (NO COPYING, MODIFICATION, REBRANDING, OR REDISTRIBUTION)
-Except as expressly permitted in Section 1, you may NOT, directly or indirectly:
-  (a) Copy, clone for republication, reproduce, mirror, re-upload, host, or redistribute the Software (source code, PowerShell scripts, icons/branding, or compiled binaries) in whole or in part on any website, repository, launcher, mod pack, Discord server, or installer without prior explicit written authorization from the Author;
-  (b) Modify, adapt, translate, create derivative works from, or fork this repository for public distribution, rebranding, or repackaging;
-  (c) Remove, obscure, replace, or alter any copyright notice, license file, trademark, author attribution ("VRAM & RAM Optimizer by cloyenn"), or the "Vr" monogram/logo;
-  (d) Sell, rent, lease, monetize, bundle with paid products/services, or use the Software in any commercial or enterprise environment without a separate written commercial license; or
-  (e) Misrepresent the origin of the Software or claim authorship over any part of it.
+Any modified versions or forks distributed to others MUST remain open source
+under the GNU General Public License v3.0 (GPL-3.0) and preserve the original
+author copyright notices ("cloyenn") and change history.
 
-3. INTELLECTUAL PROPERTY & ORIGINAL IMPLEMENTATION
-The Software, its user interface, layout, "Vr" visual identity, and original C# / PowerShell implementation are the exclusive intellectual property of cloyenn. All Windows memory and telemetry operations invoke standard public/native Windows OS APIs (DXGI, PDH, User32, Kernel32, NTDLL) written in original source code by the Author.
+Full text of the GNU General Public License v3.0:
+https://www.gnu.org/licenses/gpl-3.0.txt
 
-4. TERMINATION & ENFORCEMENT
-Any breach of Section 2 automatically and immediately terminates your license rights without notice. Unauthorized copies, mirrors, rebranded builds, or redistributable forks constitute copyright infringement and are subject to DMCA takedown notices and legal remedies under applicable law.
-
-5. SEVERABILITY
-If any provision of this License is held invalid or unenforceable, the remaining provisions shall remain in full force and effect.
-
-6. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY ("AS IS")
-THE SOFTWARE IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT. THE SOFTWARE MODIFIES USER-LEVEL WINDOWS VISUAL PREFERENCES (HKCU), TRIMS MEMORY WORKING SETS / STANDBY CACHE, AND TERMINATES USER-SELECTED APPLICATIONS AT YOUR OWN EXPLICIT DIRECTION. IN NO EVENT SHALL THE AUTHOR (CLOYENN) BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES, DATA LOSS, OR UNSAVED WORK ARISING OUT OF OR IN CONNECTION WITH THE USE OR INABILITY TO USE THIS SOFTWARE.
+Open-source techniques & credits:
+- Memory working-set & standby purge architecture inspired by Mem Reduct (GPL-3.0).
+- Disk/GPU shader cache cleanup categories inspired by BleachBit (GPL-3.0).
+- Windows performance, privacy & UWP debloat concepts inspired by Optimizer (GPL-3.0),
+  WinUtil / Win11Debloat (MIT), EnergyStar EcoQoS (MIT), and ISLC timer concepts.
+All C# and PowerShell code in this repository runs natively via Windows APIs without external binaries.
